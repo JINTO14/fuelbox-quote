@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FuelBox Quotation Maker</title>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+<style>
+:root{
+  --green:#1B4332; --green2:#2D6A4F; --green3:#40916C; --mint:#D8F3DC;
+  --cream:#FAF7F0; --card:#FFFFFF; --ink:#1A1A18; --muted:#6B7280;
+  --line:#E5E0D5; --warn:#B45309; --warnbg:#FEF3C7; --bad:#B91C1C; --badbg:#FEE2E2;
+  --ok:#166534; --okbg:#DCFCE7;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--cream);color:var(--ink);
+  font-family:ui-sans-serif,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.45}
+h1,h2,h3,.serif{font-family:Georgia,"Times New Roman",serif;font-weight:600;letter-spacing:.2px}
+header{background:var(--green);color:#fff;padding:14px 20px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header .brand{font-family:Georgia,serif;font-size:20px;letter-spacing:2px}
+header .tag{font-family:Georgia,serif;font-style:italic;opacity:.75;font-size:13px}
+header .sp{flex:1}
+button{font:inherit;cursor:pointer;border-radius:7px;border:1px solid var(--line);background:#fff;padding:7px 13px;color:var(--ink)}
+button:hover{background:#f3f1ea}
+button.primary{background:var(--green2);border-color:var(--green2);color:#fff}
+button.primary:hover{background:var(--green3)}
+button.ghost{background:transparent;border-color:rgba(255,255,255,.35);color:#fff}
+button.ghost:hover{background:rgba(255,255,255,.12)}
+button:disabled{opacity:.45;cursor:not-allowed}
+nav{display:flex;gap:4px;padding:0 20px;background:var(--green);border-bottom:1px solid rgba(255,255,255,.12)}
+nav button{background:transparent;border:0;border-radius:7px 7px 0 0;color:rgba(255,255,255,.65);padding:9px 16px}
+nav button.on{background:var(--cream);color:var(--green)}
+main{padding:18px 20px 60px;max-width:1280px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--line);border-radius:11px;padding:16px;margin-bottom:16px}
+.card h2{margin:0 0 12px;font-size:16px}
+.card h3{margin:16px 0 8px;font-size:14px}
+.grid{display:grid;gap:12px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(135px,1fr))}
+label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin-bottom:4px}
+input,select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:#fff;font:inherit;color:var(--ink)}
+input:focus,select:focus{outline:2px solid var(--green3);outline-offset:-1px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:7px 9px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:var(--muted);font-weight:600;white-space:nowrap}
+td.n,th.n{text-align:right;white-space:nowrap}
+tbody tr:hover{background:#faf9f5}
+.scroll{overflow-x:auto}
+.pill{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.pill.ok{background:var(--okbg);color:var(--ok)}
+.pill.warn{background:var(--warnbg);color:var(--warn)}
+.pill.bad{background:var(--badbg);color:var(--bad)}
+.note{border-radius:8px;padding:10px 12px;margin:8px 0;font-size:13px}
+.note.warn{background:var(--warnbg);color:#78350F;border:1px solid #FCD34D}
+.note.bad{background:var(--badbg);color:#7F1D1D;border:1px solid #FCA5A5}
+.note.ok{background:var(--okbg);color:#14532D;border:1px solid #86EFAC}
+.note.info{background:var(--mint);color:var(--green);border:1px solid #95D5B2}
+.muted{color:var(--muted)}
+.big{font-size:22px;font-family:Georgia,serif}
+.kpi{background:var(--mint);border:1px solid #95D5B2;border-radius:9px;padding:10px 12px}
+.kpi .l{font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:var(--green2)}
+.kpi .v{font-family:Georgia,serif;font-size:19px;color:var(--green)}
+.chk{display:flex;align-items:center;gap:7px;margin:0 0 6px}
+.chk input{width:auto}
+.chk label{margin:0;text-transform:none;font-size:13px;letter-spacing:0;color:var(--ink)}
+.qty{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.sticker{width:100mm;height:50mm;border:1px dashed #bbb;border-radius:3px;padding:3.5mm 4mm;
+  background:#fff;display:inline-flex;flex-direction:column;margin:0 6px 10px 0;overflow:hidden;
+  font-size:8.4pt;line-height:1.26;page-break-inside:avoid;break-inside:avoid}
+.sticker .sh{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:.6pt solid var(--green);padding-bottom:1mm}
+.sticker .sb{font-family:Georgia,serif;font-size:10pt;letter-spacing:1.3px;color:var(--green)}
+.sticker .sm{display:flex;gap:4px;align-items:center}
+.vmark{width:4.2mm;height:4.2mm;border:.5mm solid #166534;display:inline-flex;align-items:center;justify-content:center;border-radius:1px}
+.vmark i{width:2.1mm;height:2.1mm;border-radius:50%;background:#166534;display:block}
+.vmark.nv{border-color:#7C2D12}
+.vmark.nv i{background:#7C2D12}
+.sticker .row{display:flex;justify-content:space-between;gap:3mm}
+.sticker .ing{font-size:6.6pt;color:#444;margin-top:.6mm;line-height:1.2}
+.sticker .sf{margin-top:auto;font-size:6.2pt;color:#555;border-top:.4pt solid #ddd;padding-top:.7mm;display:flex;justify-content:space-between;gap:3mm}
+.daybox{border:1px solid var(--line);border-radius:9px;margin-bottom:10px;overflow:hidden}
+.daybox>.dh{background:var(--green);color:#fff;padding:6px 11px;font-family:Georgia,serif;font-size:13px;letter-spacing:.5px}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.hide{display:none!important}
+#printArea{display:none}
+@media print{
+  body{background:#fff}
+  header,nav,.noprint{display:none!important}
+  main{padding:0;max-width:none}
+  .card{border:0;padding:0;margin:0 0 10px;box-shadow:none}
+  #printArea{display:block}
+  .sticker{border:1px solid #ccc}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="brand" id="brandName">THE FUELBOX</div>
+    <div class="tag" id="brandTag">Fuel Your Decision</div>
+  </div>
+  <div class="sp"></div>
+  <div style="text-align:right;font-size:12px;opacity:.8" id="loadInfo">loading…</div>
+  <button class="ghost" id="btnRefresh"><i class="fa-solid fa-rotate"></i> Refresh data</button>
+</header>
+
+<nav>
+  <button class="on" data-tab="quote">New Quote</button>
+  <button data-tab="data">Data</button>
+  <button data-tab="settings">Settings</button>
+</nav>
+
+<main>
+
+<div id="loadErr"></div>
+
+<!-- ======================= QUOTE ======================= -->
+<section id="tab-quote">
+
+  <div class="card noprint">
+    <h2>Customer</h2>
+    <div class="grid g2">
+      <div><label>Name</label><input id="f_name" placeholder="Customer name"></div>
+      <div><label>Phone</label><input id="f_phone" placeholder="+91"></div>
+      <div><label>Age</label><input id="f_age" type="number" min="1" max="110" value="25"></div>
+      <div><label>Area / Delivery</label><input id="f_area" placeholder="Gandhipuram"></div>
+      <div><label>Veg / Non-veg</label><select id="f_veg"><option value="NV">Non-veg</option><option value="Veg">Veg</option></select></div>
+      <div><label>Goal</label><select id="f_goal">
+        <option>Muscle Gain</option><option>Weight Gain</option><option>Weight Loss</option><option>Maintenance</option>
+      </select></div>
+      <div><label>Plan length</label><select id="f_plan"></select></div>
+    </div>
+
+    <h3>Boxes per day</h3>
+    <div class="grid g3" id="slotPicks"></div>
+
+    <h3>Daily targets</h3>
+    <div class="grid g3">
+      <div><label>Protein (g)</label><input id="t_p" type="number" min="0" value="120"></div>
+      <div><label>Carbs (g)</label><input id="t_c" type="number" min="0" value="200"></div>
+      <div><label>Fat (g)</label><input id="t_f" type="number" min="0" value="55"></div>
+      <div><label>Fibre (g)</label><input id="t_fib" type="number" min="0" value="28"></div>
+      <div><label>Daily food budget (optional)</label><input id="t_budget" type="number" min="0" placeholder="blank = none"></div>
+    </div>
+
+    <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">
+      <button class="primary" id="btnGo"><i class="fa-solid fa-calculator"></i> Generate quote</button>
+      <button id="btnPdf"><i class="fa-solid fa-file-pdf"></i> Download PDF</button>
+      <button id="btnPrint"><i class="fa-solid fa-print"></i> Print prep sheet</button>
+      <button id="btnStick"><i class="fa-solid fa-tag"></i> Print stickers</button>
+    </div>
+  </div>
+
+  <div id="out"></div>
+</section>
+
+<!-- ======================= DATA ======================= -->
+<section id="tab-data" class="hide">
+  <div class="card">
+    <h2>Live from your Google Sheet</h2>
+    <p class="muted" style="margin:0 0 10px">Read-only. Edit in the sheet, then press Refresh data.</p>
+    <div id="dataTables"></div>
+  </div>
+</section>
+
+<!-- ======================= SETTINGS ======================= -->
+<section id="tab-settings" class="hide">
+  <div class="card" id="sheetConn"></div>
+  <div class="card">
+    <h2>Settings</h2>
+    <p class="muted" style="margin:0 0 10px">Sheet values on the left. Anything you type in Override applies to this quote only — it never changes the sheet.</p>
+    <div class="scroll"><table id="setTable"></table></div>
+  </div>
+</section>
+
+</main>
+
+<div id="printArea"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script>
+/* ============================ CONFIG ============================
+   No spreadsheet is hard-coded here. The owner pastes their own Google
+   Sheet link once; it is kept in their own browser (localStorage) and
+   never leaves it. This file is therefore safe to host publicly.
+   ================================================================= */
+const LS_KEY = "fuelbox_sheet_cfg";
+const TAB_NAMES    = { ingredients:"Ingredients", dishes:"Dishes", menu:"Menu", settings:"Settings" };
+const DEFAULT_GIDS = { ingredients:"0", dishes:"1001", menu:"1002", settings:"1004" };
+
+function loadCfg(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)) || {}; }catch(e){ return {}; } }
+function saveCfg(c){ try{ localStorage.setItem(LS_KEY, JSON.stringify(c)); }catch(e){} }
+let SHEETCFG = loadCfg();
+
+function parseSheetLink(url){
+  url = String(url||"").trim();
+  const out = { raw:url, id:null, pubId:null };
+  const e = url.match(/\/spreadsheets\/d\/e\/([A-Za-z0-9\-_]+)/);
+  if(e) out.pubId = e[1];
+  else { const d = url.match(/\/spreadsheets\/d\/([A-Za-z0-9\-_]{20,})/); if(d) out.id = d[1]; }
+  return out;
+}
+const sheetConfigured = () => !!(SHEETCFG.id || SHEETCFG.pubId);
+const sheetEditUrl = () => SHEETCFG.id
+  ? "https://docs.google.com/spreadsheets/d/"+SHEETCFG.id+"/edit"
+  : (SHEETCFG.raw || "https://docs.google.com");
+
+function feeds(which){
+  const c = SHEETCFG, urls = [];
+  const gid  = (c.gids && c.gids[which]) || DEFAULT_GIDS[which];
+  const name = TAB_NAMES[which];
+  if(c.id){
+    urls.push("https://docs.google.com/spreadsheets/d/"+c.id+"/gviz/tq?tqx=out:csv&sheet="+encodeURIComponent(name));
+    urls.push("https://docs.google.com/spreadsheets/d/"+c.id+"/gviz/tq?tqx=out:csv&gid="+gid);
+    urls.push("https://docs.google.com/spreadsheets/d/"+c.id+"/export?format=csv&gid="+gid);
+  }
+  if(c.pubId){
+    urls.push("https://docs.google.com/spreadsheets/d/e/"+c.pubId+"/pub?gid="+gid+"&single=true&output=csv");
+  }
+  return urls;
+}
+
+const SLOTS = [
+  { col:"Breakfast", label:"Morning", key:"morning" },
+  { col:"Lunch",     label:"Lunch",   key:"lunch"   },
+  { col:"Dinner",    label:"Dinner",  key:"dinner"  }
+];
+
+/* ===== Offline snapshot. Used only if the live fetch is blocked (it is inside
+   claude.ai, whose sandbox will not call Google). On any normal host the live
+   feed is used instead and this is ignored. ===== */
+const SNAPSHOT = {
+ingredients:`Name,Veg/NV,Sold as,1 unit = g,Scales,Fixed qty,Min,Max,Protein,Carbs,Fat,Fibre,Price
+Chicken,NV,g,,yes,,80,350,31,0,3.6,0,400
+Egg whole,NV,nos,50,yes,,1,8,12.6,1.1,10.6,0,140
+Paneer,Veg,g,,yes,,50,250,18,1.2,20,0,400
+Oil,Veg,spray,1,no,1,,,0,0,100,0,180`,
+dishes:`Dish,Slot,Veg/NV,Ing 1,Ing 2,Ing 3,Ing 4,Ing 5,Ing 6,Ing 7,Ing 8
+Bread Omelette Box,Breakfast,NV,Egg whole,Bread,Green gram,Oil,,,,`,
+menu:`Day,Breakfast,Lunch,Dinner
+Mon,Bread Omelette Box,,
+Tue,,,
+Wed,,,
+Thu,,,
+Fri,,,
+Sat,,,`,
+settings:`Setting,Value
+packing_per_box,0
+profit_per_box,0
+profit_floor,0
+price_ceiling_warning,0
+round_price_to,5
+morning_protein_min,30
+morning_protein_max,35
+lunch_protein_min,50
+lunch_protein_max,60
+dinner_protein_min,35
+dinner_protein_max,40
+max_boxes_per_day,3
+max_protein_per_day,135
+macro_tolerance_pct,10
+fibre_floor_per_box,5
+plan_lengths,"3,10,22,26"
+minimum_age,18
+business_name,SAMPLE KITCHEN
+tagline,Connect your sheet to begin
+fssai_number,
+phone,
+website,
+address,
+window_morning,7 - 10 AM
+window_lunch,12 - 3 PM
+window_dinner,6.30 - 8 PM
+label_size,100x50
+free_delivery_km,3
+working_days,"Mon,Tue,Wed,Thu,Fri,Sat"`
+};
+
+/* ============================ STATE ============================ */
+let DB = { ingredients:[], dishes:[], menu:[], settings:{}, loadedAt:null };
+let USING_SNAPSHOT = false;
+let OVERRIDES = {};
+let LAST = null;
+
+/* ============================ CSV ============================ */
+function parseCSV(text){
+  const rows=[]; let row=[], cell="", q=false;
+  for(let i=0;i<text.length;i++){
+    const ch=text[i];
+    if(q){
+      if(ch === '"'){ if(text[i+1] === '"'){ cell+='"'; i++; } else q=false; }
+      else cell+=ch;
+    } else {
+      if(ch === '"') q=true;
+      else if(ch === ','){ row.push(cell); cell=""; }
+      else if(ch === '\n'){ row.push(cell); rows.push(row); row=[]; cell=""; }
+      else if(ch === '\r'){ /* skip */ }
+      else cell+=ch;
+    }
+  }
+  if(cell.length||row.length){ row.push(cell); rows.push(row); }
+  return rows.filter(r=>r.some(c=>String(c).trim()!==""));
+}
+
+async function fetchCSV(which){
+  const list = feeds(which);
+  if(!list.length) throw new Error("No sheet connected yet.");
+  let lastErr=null;
+  for(const url of list){
+    try{
+      const r = await fetch(url, {redirect:"follow"});
+      if(!r.ok){ lastErr = new Error("HTTP "+r.status); continue; }
+      const t = await r.text();
+      if(/<!DOCTYPE html|<html/i.test(t.slice(0,400))){ lastErr=new Error("Got a web page, not CSV — the sheet may not be shared publicly."); continue; }
+      return parseCSV(t);
+    }catch(e){ lastErr=e; }
+  }
+  throw lastErr || new Error("could not fetch");
+}
+
+/* ============================ HELPERS ============================ */
+const S = v => (v===undefined||v===null) ? "" : String(v).trim();
+function N(v){
+  const n = parseFloat(S(v).replace(/[^0-9.\-]/g,""));
+  return isNaN(n) ? 0 : n;
+}
+const hasVal = v => S(v) !== "";
+const yes = v => /^y/i.test(S(v));
+const esc = s => S(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const rupee = n => "₹" + Math.round(n).toLocaleString("en-IN");
+const r1 = n => Math.round(n*10)/10;
+
+function cfg(key, dflt){
+  if(hasVal(OVERRIDES[key])) return OVERRIDES[key];
+  if(hasVal(DB.settings[key])) return DB.settings[key];
+  return dflt;
+}
+const cfgN = (k,d) => { const v = cfg(k,d); const n = parseFloat(String(v).replace(/[^0-9.\-]/g,"")); return isNaN(n) ? d : n; };
+const cfgS = (k,d) => { const v = cfg(k,d); return hasVal(v) ? S(v) : d; };
+
+/* ============================ LOAD ============================ */
+async function loadAll(){
+  const info = document.getElementById("loadInfo");
+  const errBox = document.getElementById("loadErr");
+  info.innerHTML = '<span class="spin"></span> loading…';
+  errBox.innerHTML = "";
+  let ing, dsh, mnu, set, blockedMsg = "";
+  try{
+    if(!sheetConfigured()) throw new Error("No sheet connected yet.");
+    [ing, dsh, mnu, set] = await Promise.all([
+      fetchCSV("ingredients"), fetchCSV("dishes"),
+      fetchCSV("menu"), fetchCSV("settings")
+    ]);
+    USING_SNAPSHOT = false;
+  }catch(e){
+    USING_SNAPSHOT = true;
+    blockedMsg = e.message || String(e);
+    ing = parseCSV(SNAPSHOT.ingredients); dsh = parseCSV(SNAPSHOT.dishes);
+    mnu = parseCSV(SNAPSHOT.menu);        set = parseCSV(SNAPSHOT.settings);
+  }
+  try{
+
+    DB.ingredients = ing.slice(1).filter(r=>hasVal(r[0])).map(r=>({
+      name:S(r[0]), vegNV:S(r[1]) || "Veg", soldAs:(S(r[2])||"g").toLowerCase(),
+      unitG:N(r[3]), scales:yes(r[4]), fixedQty:N(r[5]),
+      min:N(r[6]), max:N(r[7]),
+      protein:N(r[8]), carbs:N(r[9]), fat:N(r[10]), fibre:N(r[11]), price:N(r[12])
+    }));
+
+    DB.dishes = dsh.slice(1).filter(r=>hasVal(r[0])).map(r=>({
+      name:S(r[0]), slot:S(r[1]), vegNV:S(r[2]),
+      ings:[r[3],r[4],r[5],r[6],r[7],r[8],r[9],r[10]].map(S).filter(hasVal)
+    }));
+
+    DB.menu = mnu.slice(1).filter(r=>hasVal(r[0])).map(r=>({
+      day:S(r[0]), Breakfast:S(r[1]), Lunch:S(r[2]), Dinner:S(r[3])
+    }));
+
+    DB.settings = {};
+    set.slice(1).forEach(r=>{ if(hasVal(r[0])) DB.settings[S(r[0])] = S(r[1]); });
+
+    DB.loadedAt = new Date();
+    const t = DB.loadedAt.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit"});
+    info.textContent = USING_SNAPSHOT ? "offline snapshot" : ("live sheet · " + t);
+    applyBranding(); buildPlanOptions(); buildSlotPicks(); renderData(); renderSettings();
+    warnIfThin(blockedMsg);
+  }catch(e){
+    info.textContent = "could not load";
+    errBox.innerHTML =
+      '<div class="note bad"><b>Could not read the sheet data.</b><br>'+esc(e.message||e)+'</div>';
+  }
+}
+
+function applyBranding(){
+  document.getElementById("brandName").textContent = cfgS("business_name","THE FUELBOX");
+  document.getElementById("brandTag").textContent  = cfgS("tagline","Fuel Your Decision");
+}
+
+function connectFormHTML(){
+  return '<div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">'
+    + '<input id="cfgLink" placeholder="https://docs.google.com/spreadsheets/d/..." value="'
+    +   esc(SHEETCFG.raw||"") + '" style="flex:1;min-width:280px">'
+    + '<button class="primary" onclick="connectSheet()">Connect</button>'
+    + (sheetConfigured() ? '<button onclick="disconnectSheet()">Disconnect</button>' : '')
+    + '</div>';
+}
+function connectSheet(){
+  const el = document.getElementById("cfgLink");
+  if(!el) return;
+  const p = parseSheetLink(el.value);
+  if(!p.id && !p.pubId){ alert("That does not look like a Google Sheets link."); return; }
+  SHEETCFG = Object.assign({ gids: DEFAULT_GIDS }, p);
+  saveCfg(SHEETCFG);
+  loadAll();
+}
+function disconnectSheet(){ SHEETCFG = {}; saveCfg({}); loadAll(); }
+
+function warnIfThin(blockedMsg){
+  let top = "";
+  if(USING_SNAPSHOT){
+    if(!sheetConfigured()){
+      top = '<div class="note info"><b>Connect your Google Sheet to begin.</b><br>'
+        + 'Paste the link to your sheet below. It is saved in this browser only — it is never sent anywhere '
+        + 'and is not part of this page\'s code.' + connectFormHTML() + '</div>';
+    } else {
+      top = '<div class="note warn"><b>Running on the built-in sample data, not your sheet.</b><br>'
+        + 'The live feed could not be reached <span class="muted">('+esc(blockedMsg||"blocked")+')</span>. '
+        + 'Inside claude.ai this is expected — that sandbox will not let a page call Google. On a normal host it works.<br>'
+        + 'Otherwise check the sheet is shared as <b>Anyone with the link &rarr; Viewer</b>.'
+        + connectFormHTML() + '</div>';
+    }
+  }
+  const msgs=[];
+  if(!DB.ingredients.length) msgs.push("The Ingredients tab is empty — nothing can be costed yet.");
+  if(!DB.dishes.length) msgs.push("The Dishes tab is empty.");
+  const names = new Set(DB.ingredients.map(i=>i.name.toLowerCase()));
+  const missIng = new Set();
+  DB.dishes.forEach(d=>d.ings.forEach(n=>{ if(!names.has(n.toLowerCase())) missIng.add(n); }));
+  if(missIng.size) msgs.push("These dish ingredients are not in the Ingredients tab yet: <b>"+[...missIng].map(esc).join(", ")+"</b>");
+  const dishNames = new Set(DB.dishes.map(d=>d.name.toLowerCase()));
+  const missDish = new Set();
+  DB.menu.forEach(m=>SLOTS.forEach(s=>{ const v=m[s.col]; if(hasVal(v) && !dishNames.has(v.toLowerCase())) missDish.add(v); }));
+  if(missDish.size) msgs.push("These menu entries are not in the Dishes tab yet: <b>"+[...missDish].map(esc).join(", ")+"</b>");
+  document.getElementById("loadErr").innerHTML = top + (msgs.length
+    ? '<div class="note warn"><b>Data is still being filled in.</b><ul style="margin:6px 0 0 18px;padding:0">'+msgs.map(m=>"<li>"+m+"</li>").join("")+"</ul></div>"
+    : "");
+}
+
+/* ============================ FORM BUILD ============================ */
+function buildPlanOptions(){
+  const sel = document.getElementById("f_plan");
+  const list = cfgS("plan_lengths","3,10,22,26").split(",").map(s=>s.trim()).filter(Boolean);
+  sel.innerHTML = list.map(d=>'<option value="'+esc(d)+'">'+esc(d)+' days'+(d==="3"?" (trial)":"")+'</option>').join("");
+  if(list.includes("26")) sel.value="26";
+}
+function buildSlotPicks(){
+  const box = document.getElementById("slotPicks");
+  box.innerHTML = SLOTS.map(s=>{
+    const lo=cfgN(s.key+"_protein_min",0), hi=cfgN(s.key+"_protein_max",0);
+    return '<div class="chk"><input type="checkbox" id="slot_'+s.key+'" checked>'+
+           '<label for="slot_'+s.key+'">'+s.label+' <span class="muted">'+lo+'–'+hi+' g</span></label></div>';
+  }).join("");
+}
+const chosenSlots = () => SLOTS.filter(s=>{ const el=document.getElementById("slot_"+s.key); return el && el.checked; });
+
+/* ============================ ENGINE ============================ */
+const gpu = i => i.soldAs==="g" ? 1 : (i.unitG>0 ? i.unitG : 1);
+function perUnit(i){
+  const g = gpu(i);
+  return { p:i.protein/100*g, c:i.carbs/100*g, f:i.fat/100*g, fib:i.fibre/100*g, cost:g/1000*i.price, g:g };
+}
+function roundQty(i,q){
+  let v;
+  if(i.soldAs==="g"){ v = Math.round(q/5)*5; }
+  else { v = Math.round(q); }
+  const lo = i.scales ? i.min : i.fixedQty;
+  const hi = i.scales ? i.max : i.fixedQty;
+  if(hi>0) v = Math.min(v,hi);
+  if(lo>0) v = Math.max(v,lo);
+  return Math.max(v,0);
+}
+function ingMap(){
+  const m={}; DB.ingredients.forEach(i=>m[i.name.toLowerCase()]=i); return m;
+}
+
+function solveBox(dish, proteinTarget, M){
+  const items=[], missing=[];
+  (dish ? dish.ings : []).forEach(n=>{
+    const i = M[n.toLowerCase()];
+    if(i) items.push(i); else missing.push(n);
+  });
+  const fixed = items.filter(i=>!i.scales);
+  const scal  = items.filter(i=>i.scales);
+
+  const pAt = t => {
+    let p = 0;
+    fixed.forEach(i=>{ p += perUnit(i).p * i.fixedQty; });
+    scal.forEach(i=>{ p += perUnit(i).p * (i.min + t*(i.max-i.min)); });
+    return p;
+  };
+  let t = 0;
+  const p0 = pAt(0), p1 = pAt(1);
+  if(p1 - p0 > 0.0001) t = (proteinTarget - p0) / (p1 - p0);
+  t = Math.max(0, Math.min(1, t));
+
+  const lines=[];
+  let tot = {p:0,c:0,f:0,fib:0,cost:0,grams:0};
+  items.forEach(i=>{
+    let q = i.scales ? (i.min + t*(i.max-i.min)) : i.fixedQty;
+    q = roundQty(i,q);
+    const u = perUnit(i);
+    const grams = q * u.g;
+    lines.push({ name:i.name, qty:q, unit:i.soldAs, grams:grams, vegNV:i.vegNV,
+                 p:q*u.p, c:q*u.c, f:q*u.f, fib:q*u.fib, cost:q*u.cost });
+    tot.p+=q*u.p; tot.c+=q*u.c; tot.f+=q*u.f; tot.fib+=q*u.fib; tot.cost+=q*u.cost; tot.grams+=grams;
+  });
+  return { lines, tot, missing, capped:(t>=1&&p1<proteinTarget-0.5), floored:(t<=0&&p0>proteinTarget+0.5),
+           minProtein:p0, maxProtein:p1 };
+}
+
+function splitProtein(target, slots){
+  if(!slots.length) return [];
+  const mins = slots.map(s=>cfgN(s.key+"_protein_min",0));
+  const maxs = slots.map(s=>cfgN(s.key+"_protein_max",0));
+  const sumMax = maxs.reduce((a,b)=>a+b,0) || 1;
+  let a = maxs.map(m=>target*m/sumMax);
+  for(let it=0; it<25; it++){
+    let spill=0;
+    a = a.map((v,idx)=>{
+      if(v>maxs[idx]){ spill += v-maxs[idx]; return maxs[idx]; }
+      if(v<mins[idx]){ spill += v-mins[idx]; return mins[idx]; }
+      return v;
+    });
+    if(Math.abs(spill)<0.01) break;
+    const room = a.map((v,idx)=> spill>0 ? maxs[idx]-v : v-mins[idx]);
+    const tr = room.reduce((x,y)=>x+y,0);
+    if(tr<=0.001) break;
+    a = a.map((v,idx)=> v + spill*room[idx]/tr);
+  }
+  return a;
+}
+
+function allCombos(){
+  const out=[];
+  for(let m=1;m<8;m++){
+    const sel = SLOTS.filter((_,i)=> m & (1<<i));
+    const lo = sel.reduce((a,s)=>a+cfgN(s.key+"_protein_min",0),0);
+    const hi = sel.reduce((a,s)=>a+cfgN(s.key+"_protein_max",0),0);
+    out.push({sel, lo, hi, label:sel.map(s=>s.label).join(" + ")});
+  }
+  return out;
+}
+
+function generate(){
+  const M = ingMap();
+  const slots = chosenSlots();
+  const out = document.getElementById("out");
+
+  const age = N(document.getElementById("f_age").value);
+  const minAge = cfgN("minimum_age",18);
+  if(age && age < minAge){
+    out.innerHTML = '<div class="card"><div class="note bad"><b>Cannot quote.</b> '+
+      esc(cfgS("business_name","FuelBox"))+' does not serve under '+minAge+'.</div></div>';
+    return;
+  }
+  if(!slots.length){ out.innerHTML = '<div class="card"><div class="note bad">Pick at least one box.</div></div>'; return; }
+  if(!DB.ingredients.length){ out.innerHTML = '<div class="card"><div class="note bad">The Ingredients tab is empty, so nothing can be costed. Fill it in the sheet and press Refresh data.</div></div>'; return; }
+
+  const tP=N(document.getElementById("t_p").value), tC=N(document.getElementById("t_c").value),
+        tF=N(document.getElementById("t_f").value), tFib=N(document.getElementById("t_fib").value);
+  const kcal = 4*tP + 4*tC + 9*tF;
+  const days = N(document.getElementById("f_plan").value) || 26;
+  const budget = N(document.getElementById("t_budget").value);
+  const veg = document.getElementById("f_veg").value;
+
+  const lo = slots.reduce((a,s)=>a+cfgN(s.key+"_protein_min",0),0);
+  const hi = slots.reduce((a,s)=>a+cfgN(s.key+"_protein_max",0),0);
+  const dayMax = cfgN("max_protein_per_day",135);
+
+  let html = "";
+
+  /* ---- target check ---- */
+  html += '<div class="card"><h2>Target check</h2><div class="grid g3">'
+    + kpi("Protein / day", tP+" g") + kpi("Carbs", tC+" g") + kpi("Fat", tF+" g")
+    + kpi("Fibre", tFib+" g") + kpi("Calories", Math.round(kcal)+" kcal")
+    + kpi("Boxes", slots.length+" / day") + '</div>';
+
+  html += '<div class="note info" style="margin-top:12px">Chosen boxes carry <b>'+r1(lo)+'–'+r1(hi)+' g</b> protein a day. '
+        + 'Day ceiling across all three is '+dayMax+' g.</div>';
+
+  let effective = tP;
+  if(tP < lo || tP > hi){
+    effective = Math.max(lo, Math.min(hi, tP));
+    const combos = allCombos()
+      .map(c=>({...c, gap: tP < c.lo ? c.lo - tP : (tP > c.hi ? tP - c.hi : 0)}))
+      .sort((a,b)=> a.gap - b.gap || a.sel.length - b.sel.length)
+      .slice(0,3);
+    html += '<div class="note warn"><b>'+tP+' g a day is outside what these boxes can carry.</b> '
+          + 'Quoting at <b>'+r1(effective)+' g</b> instead ('+(effective>tP?"+":"")+r1(effective-tP)+' g). Closest options:'
+          + '<table style="margin-top:8px;background:#fff;border-radius:6px"><tr><th>Boxes</th><th class="n">Range</th><th class="n">Gap vs '+tP+' g</th></tr>'
+          + combos.map(c=>'<tr><td>'+esc(c.label)+'</td><td class="n">'+r1(c.lo)+'–'+r1(c.hi)+' g</td><td class="n">'
+              +(c.gap===0?'<span class="pill ok">fits</span>':'<span class="pill warn">'+r1(c.gap)+' g</span>')+'</td></tr>').join("")
+          + '</table></div>';
+  } else {
+    html += '<div class="note ok">'+tP+' g a day fits these boxes.</div>';
+  }
+  html += '</div>';
+
+  /* ---- per-day solve ---- */
+  const share = splitProtein(effective, slots);
+  const workDays = cfgS("working_days","Mon,Tue,Wed,Thu,Fri,Sat").split(",").map(s=>s.trim()).filter(Boolean);
+  const tol = cfgN("macro_tolerance_pct",10)/100;
+  const fibFloor = cfgN("fibre_floor_per_box",5);
+  const packing = cfgN("packing_per_box",20);
+  const profit  = cfgN("profit_per_box",100);
+  const roundTo = cfgN("round_price_to",5) || 1;
+  const ceilW   = cfgN("price_ceiling_warning",300);
+
+  const menuBy = {}; DB.menu.forEach(m=>menuBy[m.day.toLowerCase()] = m);
+  const dishBy = {}; DB.dishes.forEach(d=>dishBy[d.name.toLowerCase()] = d);
+
+  const dayResults = [];
+  workDays.forEach(dayName=>{
+    const m = menuBy[dayName.toLowerCase()];
+    const boxes = slots.map((s,idx)=>{
+      const dishName = m ? m[s.col] : "";
+      const dish = dishName ? dishBy[dishName.toLowerCase()] : null;
+      const target = share[idx];
+      const r = dish ? solveBox(dish, target, M) : null;
+      const flags=[];
+      if(!dishName) flags.push({t:"bad", m:"No dish set for "+s.label+" on "+dayName+" in the Menu tab."});
+      else if(!dish) flags.push({t:"bad", m:'Menu says "'+dishName+'" but that dish is not in the Dishes tab.'});
+      if(r){
+        if(r.missing.length) flags.push({t:"bad", m:"Not in Ingredients tab: "+r.missing.join(", ")});
+        if(r.capped) flags.push({t:"warn", m:"Dish maxes out at "+r1(r.maxProtein)+" g protein — needed "+r1(target)+" g."});
+        if(r.floored) flags.push({t:"warn", m:"Dish minimum is "+r1(r.minProtein)+" g protein — needed only "+r1(target)+" g."});
+        const pf = effective>0 ? r.tot.p/effective : 0;
+        [["Carbs",r.tot.c,tC],["Fat",r.tot.f,tF]].forEach(([nm,act,dayT])=>{
+          const want = dayT*pf;
+          if(want>0 && Math.abs(act-want)/want > tol)
+            flags.push({t:"warn", m:nm+" "+r1(act)+" g vs "+r1(want)+" g target ("+(act>want?"+":"")+r1(act-want)+" g)"});
+        });
+        if(r.tot.fib < fibFloor) flags.push({t:"warn", m:"Fibre only "+r1(r.tot.fib)+" g — floor is "+fibFloor+" g. This dish needs a veg or fruit item."});
+        if(dish && veg==="Veg" && /nv/i.test(dish.vegNV)) flags.push({t:"bad", m:"Customer is veg but this is a non-veg box."});
+      }
+      const food = r ? r.tot.cost : 0;
+      const price = Math.round((food + packing + profit)/roundTo)*roundTo;
+      if(price > ceilW) flags.push({t:"warn", m:"Box price "+rupee(price)+" is above your ₹"+ceilW+" ceiling."});
+      return { slot:s, dishName, dish, target, r, flags, food, price };
+    });
+    dayResults.push({ day:dayName, boxes });
+  });
+
+  /* ---- plan table ---- */
+  html += '<div class="card"><h2>Weekly plan — '+esc(document.getElementById("f_name").value||"customer")+'</h2>';
+  dayResults.forEach(d=>{
+    html += '<div class="daybox"><div class="dh">'+esc(d.day)+'</div><div class="scroll"><table><tr>'
+          + '<th>Box</th><th>Dish</th><th>Quantities</th><th class="n">Protein</th><th class="n">Carbs</th>'
+          + '<th class="n">Fat</th><th class="n">Fibre</th><th class="n">kcal</th><th class="n">Food cost</th></tr>';
+    d.boxes.forEach(b=>{
+      const r=b.r;
+      const q = r ? r.lines.map(l=>esc(l.name)+" "+r1(l.qty)+" "+l.unit).join(" · ") : "—";
+      const k = r ? 4*r.tot.p+4*r.tot.c+9*r.tot.f : 0;
+      html += '<tr><td><b>'+b.slot.label+'</b><br><span class="muted" style="font-size:11px">target '+r1(b.target)+' g</span></td>'
+            + '<td>'+esc(b.dishName||"—")+'</td>'
+            + '<td class="qty">'+q+'</td>'
+            + '<td class="n"><b>'+(r?r1(r.tot.p):"—")+' g</b></td>'
+            + '<td class="n">'+(r?r1(r.tot.c):"—")+'</td>'
+            + '<td class="n">'+(r?r1(r.tot.f):"—")+'</td>'
+            + '<td class="n">'+(r?r1(r.tot.fib):"—")+'</td>'
+            + '<td class="n">'+(r?Math.round(k):"—")+'</td>'
+            + '<td class="n">'+(r?rupee(b.food):"—")+'</td></tr>';
+      if(b.flags.length)
+        html += '<tr><td colspan="9" style="padding-top:0">'+b.flags.map(f=>'<div class="note '+f.t+'" style="margin:3px 0">'+esc(f.m)+'</div>').join("")+'</td></tr>';
+    });
+    html += '</table></div></div>';
+  });
+  html += '</div>';
+
+  /* ---- pricing ---- */
+  const d0 = dayResults.find(d=>d.boxes.some(b=>b.r)) || dayResults[0];
+  const dayFood = d0 ? d0.boxes.reduce((a,b)=>a+b.food,0) : 0;
+  const dayPack = slots.length*packing, dayProfit = slots.length*profit;
+  const dayPrice = d0 ? d0.boxes.reduce((a,b)=>a+b.price,0) : 0;
+
+  html += '<div class="card"><h2>Pricing</h2>'
+    + '<div class="scroll"><table><tr><th>Box</th><th class="n">Food</th><th class="n">Packing</th>'
+    + '<th class="n">Profit</th><th class="n">Discount</th><th class="n">Price</th></tr>';
+  (d0?d0.boxes:[]).forEach((b,i)=>{
+    html += '<tr><td>'+b.slot.label+'</td><td class="n">'+rupee(b.food)+'</td><td class="n">'+rupee(packing)+'</td>'
+         + '<td class="n">'+rupee(profit)+'</td>'
+         + '<td class="n"><input type="number" class="disc" data-i="'+i+'" value="0" min="0" style="width:85px;text-align:right"></td>'
+         + '<td class="n" id="px'+i+'"><b>'+rupee(b.price)+'</b></td></tr>';
+  });
+  html += '<tr style="background:#faf9f5"><td><b>Per day</b></td><td class="n">'+rupee(dayFood)+'</td><td class="n">'+rupee(dayPack)+'</td>'
+       + '<td class="n">'+rupee(dayProfit)+'</td><td class="n" id="dayDisc">₹0</td><td class="n"><b id="dayPx">'+rupee(dayPrice)+'</b></td></tr>';
+  html += '<tr style="background:var(--mint)"><td><b>'+days+'-day plan</b></td><td class="n">'+rupee(dayFood*days)+'</td>'
+       + '<td class="n">'+rupee(dayPack*days)+'</td><td class="n">'+rupee(dayProfit*days)+'</td>'
+       + '<td class="n" id="planDisc">₹0</td><td class="n"><b class="big" id="planPx">'+rupee(dayPrice*days)+'</b></td></tr>';
+  html += '</table></div><div id="discWarn"></div>';
+  if(budget>0 && dayFood>budget)
+    html += '<div class="note warn">Day food cost '+rupee(dayFood)+' is above the '+rupee(budget)+' limit you set.</div>';
+  html += '<p class="muted" style="margin:10px 0 0">Price per box = food cost + '+rupee(packing)+' packing + '+rupee(profit)
+       + ' profit, rounded to ₹'+roundTo+'. Discount comes out of profit only.</p></div>';
+
+  /* ---- stickers ---- */
+  html += '<div class="card"><h2>Stickers</h2><div id="stickers">'+stickerHTML(dayResults, veg)+'</div></div>';
+
+  out.innerHTML = html;
+  LAST = { dayResults, slots, days, packing, profit, roundTo, dayFood, veg };
+  wireDiscounts();
+}
+
+function kpi(l,v){ return '<div class="kpi"><div class="l">'+esc(l)+'</div><div class="v">'+esc(v)+'</div></div>'; }
+
+function wireDiscounts(){
+  const inputs = [...document.querySelectorAll(".disc")];
+  const floor = cfgN("profit_floor",60);
+  const recalc = ()=>{
+    if(!LAST) return;
+    let totDisc=0, totPx=0, bad=false, low=false;
+    LAST.dayResults[0] && null;
+    const boxes = (LAST.dayResults.find(d=>d.boxes.some(b=>b.r)) || LAST.dayResults[0]).boxes;
+    inputs.forEach(inp=>{
+      const i = +inp.dataset.i, d = Math.max(0, N(inp.value));
+      const b = boxes[i]; if(!b) return;
+      const left = LAST.profit - d;
+      if(left < 0){ bad=true; } else if(left < floor){ low=true; }
+      inp.style.color = left<0 ? "var(--bad)" : (left<floor ? "var(--warn)" : "");
+      inp.style.fontWeight = left<floor ? "700" : "";
+      const px = Math.max(0, Math.round((b.food + LAST.packing + Math.max(0,left))/LAST.roundTo)*LAST.roundTo);
+      document.getElementById("px"+i).innerHTML = "<b>"+rupee(px)+"</b>";
+      totDisc += d; totPx += px;
+    });
+    document.getElementById("dayDisc").textContent = rupee(totDisc);
+    document.getElementById("dayPx").textContent = rupee(totPx);
+    document.getElementById("planDisc").textContent = rupee(totDisc*LAST.days);
+    document.getElementById("planPx").textContent = rupee(totPx*LAST.days);
+    const w = document.getElementById("discWarn");
+    w.innerHTML = bad ? '<div class="note bad">A discount is larger than the profit on that box — not allowed.</div>'
+                : low ? '<div class="note warn">Profit has dropped below your ₹'+floor+' floor on at least one box.</div>' : "";
+  };
+  inputs.forEach(i=>i.addEventListener("input", recalc));
+}
+
+function stickerHTML(dayResults, veg){
+  const name = esc(document.getElementById("f_name").value || "Customer");
+  const goal = esc(document.getElementById("f_goal").value);
+  const brand = esc(cfgS("business_name","THE FUELBOX"));
+  const fssai = esc(cfgS("fssai_number",""));
+  const phone = esc(cfgS("phone",""));
+  let h = "";
+  dayResults.forEach(d=>{
+    d.boxes.forEach(b=>{
+      if(!b.r) return;
+      const r=b.r;
+      const isNV = /nv/i.test(b.dish ? b.dish.vegNV : veg);
+      const kc = Math.round(4*r.tot.p+4*r.tot.c+9*r.tot.f);
+      const win = cfgS("window_"+b.slot.key, "");
+      h += '<div class="sticker">'
+        + '<div class="sh"><div><div class="sb">'+brand+'</div>'
+        +   '<div style="font-size:6.6pt;color:#666">'+esc(d.day)+' · '+b.slot.label+(win?' · '+esc(win):'')+'</div></div>'
+        + '<div class="sm"><div style="text-align:right"><div style="font-family:Georgia,serif;font-size:11pt;color:#1B4332">'+r1(r.tot.p)+' g</div>'
+        +   '<div style="font-size:5.8pt;color:#777;letter-spacing:.5px">PROTEIN</div></div>'
+        +   '<span class="vmark'+(isNV?' nv':'')+'"><i></i></span></div></div>'
+        + '<div class="row" style="margin-top:1mm"><div><b>'+name+'</b> · '+goal+'</div>'
+        +   '<div>'+esc(b.dishName)+'</div></div>'
+        + '<div class="row"><div>'+kc+' kcal · C '+r1(r.tot.c)+' · F '+r1(r.tot.f)+' · Fib '+r1(r.tot.fib)+'</div>'
+        +   '<div>Net '+Math.round(r.tot.grams)+' g</div></div>'
+        + '<div class="ing">'+r.lines.map(l=>esc(l.name)+" "+r1(l.qty)+l.unit).join(", ")+'</div>'
+        + '<div class="sf"><div>FSSAI '+fssai+'</div><div>Consume same day · keep refrigerated</div><div>'+phone+'</div></div>'
+        + '</div>';
+    });
+  });
+  return h || '<p class="muted">No boxes to label yet.</p>';
+}
+
+/* ============================ DATA / SETTINGS TABS ============================ */
+function renderData(){
+  const T = (title, head, rows) =>
+    '<h3>'+title+' <span class="muted" style="font-weight:400">('+rows.length+')</span></h3><div class="scroll"><table><tr>'
+    + head.map(h=>'<th>'+esc(h)+'</th>').join("") + '</tr>'
+    + (rows.length ? rows.map(r=>'<tr>'+r.map(c=>'<td>'+esc(c)+'</td>').join("")+'</tr>').join("")
+                   : '<tr><td colspan="'+head.length+'" class="muted">empty — fill this tab in your sheet</td></tr>')
+    + '</table></div>';
+
+  document.getElementById("dataTables").innerHTML =
+      T("Ingredients", ["Name","Veg/NV","Sold as","1 unit = g","Scales","Fixed","Min","Max","Protein","Carbs","Fat","Fibre","₹/kg"],
+        DB.ingredients.map(i=>[i.name,i.vegNV,i.soldAs,i.unitG||"",i.scales?"yes":"no",i.fixedQty||"",i.min||"",i.max||"",
+                               i.protein,i.carbs,i.fat,i.fibre,i.price]))
+    + T("Dishes", ["Dish","Slot","Veg/NV","Ingredients"],
+        DB.dishes.map(d=>[d.name,d.slot,d.vegNV,d.ings.join(", ")]))
+    + T("Menu", ["Day","Breakfast","Lunch","Dinner"],
+        DB.menu.map(m=>[m.day,m.Breakfast,m.Lunch,m.Dinner]));
+}
+
+function renderSettings(){
+  const conn = document.getElementById("sheetConn");
+  if(conn){
+    conn.innerHTML = '<h3 style="margin-top:0">Your Google Sheet</h3>'
+      + '<p class="muted" style="margin:0">'
+      + (sheetConfigured()
+          ? 'Connected. The link is stored in this browser only — it is not part of this page\'s code, so hosting this page publicly exposes nothing.'
+          : 'Not connected yet. Paste your sheet link below. It is stored in this browser only.')
+      + '</p>' + connectFormHTML()
+      + (sheetConfigured() ? '<p class="muted" style="margin:8px 0 0"><a href="'+sheetEditUrl()+'" target="_blank" rel="noopener">Open the sheet</a> · tabs must be named Ingredients, Dishes, Menu and Settings · share it as Anyone with the link &rarr; Viewer</p>' : '');
+  }
+  const keys = Object.keys(DB.settings);
+  document.getElementById("setTable").innerHTML =
+    '<tr><th>Setting</th><th>Sheet value</th><th>Override (this quote only)</th></tr>'
+    + (keys.length ? keys.map(k=>
+        '<tr><td>'+esc(k)+'</td><td><b>'+esc(DB.settings[k])+'</b></td>'
+        +'<td><input class="ov" data-k="'+esc(k)+'" value="'+esc(OVERRIDES[k]||"")+'" placeholder="—" style="max-width:220px"></td></tr>'
+      ).join("") : '<tr><td colspan="3" class="muted">Settings tab is empty.</td></tr>');
+  document.querySelectorAll(".ov").forEach(i=>i.addEventListener("input",e=>{
+    const k=e.target.dataset.k, v=e.target.value.trim();
+    if(v) OVERRIDES[k]=v; else delete OVERRIDES[k];
+    applyBranding(); buildPlanOptions(); buildSlotPicks();
+  }));
+}
+
+/* ============================ PRINT / PDF ============================ */
+function printDoc(which){
+  const area = document.getElementById("printArea");
+  if(which==="stickers"){
+    area.innerHTML = document.getElementById("stickers") ? document.getElementById("stickers").innerHTML : "";
+  } else {
+    area.innerHTML = document.getElementById("out").innerHTML;
+  }
+  window.print();
+}
+function downloadPDF(){
+  const out = document.getElementById("out");
+  if(!out.innerHTML.trim()){ alert("Generate a quote first."); return; }
+  const name = (document.getElementById("f_name").value||"customer").replace(/[^\w \-]/g,"").trim() || "customer";
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "padding:16px;background:#fff;font-family:Georgia,serif";
+  wrap.innerHTML = '<div style="border-bottom:2px solid #1B4332;padding-bottom:8px;margin-bottom:14px">'
+    + '<div style="font-size:22px;letter-spacing:2px;color:#1B4332">'+esc(cfgS("business_name","THE FUELBOX"))+'</div>'
+    + '<div style="font-style:italic;color:#666">'+esc(cfgS("tagline","Fuel Your Decision"))+'</div>'
+    + '<div style="font-size:11px;color:#666;margin-top:4px">'+esc(cfgS("address",""))+' · '+esc(cfgS("phone",""))
+    + ' · FSSAI '+esc(cfgS("fssai_number",""))+'</div></div>'
+    + '<div style="font-size:13px;margin-bottom:10px">Quotation for <b>'+esc(document.getElementById("f_name").value||"—")
+    + '</b> · '+esc(document.getElementById("f_goal").value)+' · '+esc(document.getElementById("f_area").value||"")+'</div>'
+    + out.innerHTML;
+  wrap.querySelectorAll("input").forEach(i=>{
+    const s=document.createElement("span"); s.textContent=i.value||"0"; i.replaceWith(s);
+  });
+  html2pdf().set({
+    margin:[8,8,10,8], filename:"FuelBox Quotation - "+name+".pdf",
+    image:{type:"jpeg",quality:.95}, html2canvas:{scale:2,useCORS:true,backgroundColor:"#ffffff"},
+    jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
+    pagebreak:{mode:["css","legacy"]}
+  }).from(wrap).save();
+}
+
+/* ============================ WIRE ============================ */
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on"));
+  b.classList.add("on");
+  ["quote","data","settings"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hide", t!==b.dataset.tab));
+}));
+/* Inside claude.ai the page runs in a locked-down frame that blocks file
+   downloads and printing. Say so plainly instead of buttons doing nothing. */
+const SANDBOXED = (function(){ try{ return window.self !== window.top; }catch(e){ return true; } })();
+if(SANDBOXED){
+  const b = document.getElementById("btnPdf").parentNode;
+  const n = document.createElement("div");
+  n.className = "note warn";
+  n.style.marginTop = "10px";
+  n.innerHTML = "<b>PDF and printing are switched off while this runs inside Claude.</b> "
+    + "This preview sits in a locked frame that blocks downloads and the print dialog — the buttons will do nothing here. "
+    + "Put the same file on any normal host and PDF, printing and the live sheet all work.";
+  b.appendChild(n);
+  ["btnPdf","btnPrint","btnStick"].forEach(id=>{
+    const el=document.getElementById(id);
+    el.title="Blocked inside Claude — works when hosted";
+    el.style.opacity=".55";
+  });
+}
+
+document.getElementById("btnRefresh").addEventListener("click", loadAll);
+document.getElementById("btnGo").addEventListener("click", generate);
+document.getElementById("btnPdf").addEventListener("click", downloadPDF);
+document.getElementById("btnPrint").addEventListener("click", ()=>printDoc("quote"));
+document.getElementById("btnStick").addEventListener("click", ()=>printDoc("stickers"));
+
+loadAll();
+</script>
+</body>
+</html>
