@@ -64,32 +64,53 @@ tbody tr:hover{background:#faf9f5}
 .chk input{width:auto}
 .chk label{margin:0;text-transform:none;font-size:13px;letter-spacing:0;color:var(--ink)}
 .qty{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
-.sticker{width:100mm;height:50mm;border:1px dashed #bbb;border-radius:3px;padding:3.5mm 4mm;
-  background:#fff;display:inline-flex;flex-direction:column;margin:0 6px 10px 0;overflow:hidden;
-  font-size:8.4pt;line-height:1.26;page-break-inside:avoid;break-inside:avoid}
-.sticker .sh{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:.6pt solid var(--green);padding-bottom:1mm}
-.sticker .sb{font-family:Georgia,serif;font-size:10pt;letter-spacing:1.3px;color:var(--green)}
-.sticker .sm{display:flex;gap:4px;align-items:center}
-.vmark{width:4.2mm;height:4.2mm;border:.5mm solid #166534;display:inline-flex;align-items:center;justify-content:center;border-radius:1px}
-.vmark i{width:2.1mm;height:2.1mm;border-radius:50%;background:#166534;display:block}
+/* ---- A4 label sheet, 3 across ---- */
+.lblsheet{display:grid;grid-template-columns:repeat(3,63mm);gap:1.5mm;justify-content:start}
+.lbl{width:63mm;height:70mm;border:.3mm solid #1B4332;background:#fff;display:flex;flex-direction:column;
+  overflow:hidden;color:#1A1A18;page-break-inside:avoid;break-inside:avoid}
+.lbl .lh{background:#1B4332;color:#F2EDE0;text-align:center;padding:2.2mm 2mm 1.9mm}
+.lbl .lb{font-family:Georgia,serif;font-size:10.5pt;letter-spacing:2.4px;line-height:1.1}
+.lbl .lt{font-size:5.2pt;letter-spacing:2.2px;opacity:.72;margin-top:.7mm}
+.lbl .lp{font-size:7pt;margin-top:1.3mm;letter-spacing:.3px}
+.lbl .lrow{display:flex;justify-content:space-between;align-items:flex-start;padding:1.9mm 2.4mm 1.5mm}
+.lbl .ln{font-weight:700;font-size:8pt}
+.lbl .lg{font-size:5.4pt;letter-spacing:1.6px;color:#6B7280;margin-top:.7mm}
+.lbl .lm{font-size:5.8pt;letter-spacing:2px;color:#1B4332;display:flex;align-items:center;gap:1.6mm}
+.lbl .lprot{background:#E7EFE7;display:flex;align-items:center;gap:2.6mm;padding:1.9mm 2.4mm}
+.lbl .pv{font-family:Georgia,serif;font-size:17pt;color:#1B4332;line-height:1}
+.lbl .pu{font-size:6.4pt;color:#1B4332;align-self:flex-end;padding-bottom:.5mm}
+.lbl .pc{font-size:5.2pt;letter-spacing:1.4px;color:#4B6B55;border-left:.25mm solid #B9CDBB;padding-left:2.6mm}
+.lbl .lnut{padding:1.7mm 2.4mm .6mm}
+.lbl .lnh{display:flex;justify-content:space-between;align-items:baseline;font-size:5.2pt;letter-spacing:1.3px;
+  color:#2D6A4F;font-weight:700;border-bottom:.25mm solid #DED8C8;padding-bottom:.9mm}
+.lbl .lnh em{font-style:normal;font-weight:400;letter-spacing:.2px;color:#8A8578;font-size:5pt}
+.lbl .lnr{display:flex;justify-content:space-between;padding:.85mm 0;border-bottom:.15mm dotted #D8D2C2;font-size:7pt}
+.lbl .lnr b{font-weight:700}
+.lbl .lnr.kc{font-size:6.4pt;letter-spacing:1.2px;color:#3A3A36}
+.lbl .lnr.kc b{font-size:10pt;letter-spacing:0}
+.lbl .ling{margin-top:auto;background:#F4F1E8;padding:1.5mm 2.4mm 1.9mm;border-top:.25mm solid #DED8C8}
+.lbl .lih{font-size:5pt;letter-spacing:1.2px;color:#2D6A4F;font-weight:700;margin-bottom:.8mm}
+.lbl .lit{font-size:5.7pt;line-height:1.32;color:#3A3A36}
+.lbl .lfs{font-size:4.8pt;color:#8A8578;margin-top:.9mm;letter-spacing:.2px}
+.vmark{width:3.4mm;height:3.4mm;border:.35mm solid #166534;display:inline-flex;align-items:center;justify-content:center}
+.vmark i{width:1.7mm;height:1.7mm;border-radius:50%;background:#166534;display:block}
 .vmark.nv{border-color:#7C2D12}
 .vmark.nv i{background:#7C2D12}
-.sticker .row{display:flex;justify-content:space-between;gap:3mm}
-.sticker .ing{font-size:6.6pt;color:#444;margin-top:.6mm;line-height:1.2}
-.sticker .sf{margin-top:auto;font-size:6.2pt;color:#555;border-top:.4pt solid #ddd;padding-top:.7mm;display:flex;justify-content:space-between;gap:3mm}
 .daybox{border:1px solid var(--line);border-radius:9px;margin-bottom:10px;overflow:hidden}
 .daybox>.dh{background:var(--green);color:#fff;padding:6px 11px;font-family:Georgia,serif;font-size:13px;letter-spacing:.5px}
 .spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
 .hide{display:none!important}
 #printArea{display:none}
+@page{size:A4;margin:8mm}
 @media print{
   body{background:#fff}
+  .lblsheet{gap:0}
   header,nav,.noprint{display:none!important}
   main{padding:0;max-width:none}
   .card{border:0;padding:0;margin:0 0 10px;box-shadow:none}
   #printArea{display:block}
-  .sticker{border:1px solid #ccc}
+  .lbl{border:.3mm solid #1B4332}
 }
 </style>
 </head>
@@ -719,7 +740,13 @@ function generate(){
        + ' profit, rounded to ₹'+roundTo+'. Discount comes out of profit only.</p></div>';
 
   /* ---- stickers ---- */
-  html += '<div class="card"><h2>Stickers</h2><div id="stickers">'+stickerHTML(dayResults, veg)+'</div></div>';
+  html += '<div class="card"><h2>Stickers</h2>'
+    + '<div class="noprint" style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap">'
+    +   '<label style="margin:0">Copies of each</label>'
+    +   '<input id="lblCopies" type="number" min="1" max="24" value="1" style="width:80px">'
+    +   '<button onclick="redrawStickers()">Update</button>'
+    +   '<span class="muted">63 × 70 mm · 12 to an A4 sheet</span></div>'
+    + '<div id="stickers">'+stickerHTML(dayResults, veg)+'</div></div>';
 
   out.innerHTML = html;
   LAST = { dayResults, slots, days, packing, profit, roundTo, dayFood, veg };
@@ -758,36 +785,71 @@ function wireDiscounts(){
   inputs.forEach(i=>i.addEventListener("input", recalc));
 }
 
+/* Quantities read the way a cook reads them: grams carry the unit,
+   countable things are just a number. "Chicken 82 g · Whole egg 1" */
+function fmtQty(l){
+  return esc(l.name) + " " + r1(l.qty) + (l.unit === "g" ? " g" : "");
+}
+
+function labelHTML(o){
+  return '<div class="lbl">'
+   + '<div class="lh"><div class="lb">'+o.brand+'</div>'
+   +   (o.tag   ? '<div class="lt">'+o.tag.toUpperCase()+'</div>' : '')
+   +   (o.phone ? '<div class="lp">'+o.phone+'</div>' : '')
+   + '</div>'
+   + '<div class="lrow"><div><div class="ln">'+o.name+'</div>'
+   +   '<div class="lg">'+o.goal.toUpperCase()+'</div></div>'
+   +   '<div class="lm">'+o.slot.toUpperCase()
+   +     '<span class="vmark'+(o.isNV?' nv':'')+'"><i></i></span></div></div>'
+   + '<div class="lprot"><span class="pv">'+o.protein+'</span><span class="pu">g protein</span>'
+   +   '<span class="pc">COOKED · PER BOX</span></div>'
+   + '<div class="lnut"><div class="lnh"><span>NUTRITION · COOKED</span><em>per box</em></div>'
+   +   '<div class="lnr kc"><span>CALORIES</span><b>'+o.kcal+' kcal</b></div>'
+   +   '<div class="lnr"><span>Protein</span><b>'+o.protein+' g</b></div>'
+   +   '<div class="lnr"><span>Carbs</span><b>'+o.carbs+' g</b></div>'
+   +   '<div class="lnr"><span>Fat</span><b>'+o.fat+' g</b></div>'
+   +   '<div class="lnr" style="border-bottom:0"><span>Fibre</span><b>'+o.fibre+' g</b></div></div>'
+   + '<div class="ling"><div class="lih">INGREDIENTS · COOKED WEIGHT</div>'
+   +   '<div class="lit">'+o.ings+'</div>'
+   +   '<div class="lfs">'+(o.fssai ? 'FSSAI '+o.fssai+' · ' : '')+'Net '+o.net+' g · '+o.day+' · consume same day</div>'
+   + '</div></div>';
+}
+
 function stickerHTML(dayResults, veg){
-  const name = esc(document.getElementById("f_name").value || "Customer");
-  const goal = esc(document.getElementById("f_goal").value);
   const brand = esc(cfgS("business_name","THE FUELBOX"));
-  const fssai = esc(cfgS("fssai_number",""));
+  const tag   = esc(cfgS("tagline",""));
   const phone = esc(cfgS("phone",""));
-  let h = "";
+  const fssai = esc(cfgS("fssai_number",""));
+  const name  = esc(document.getElementById("f_name").value || "Customer");
+  const goal  = esc(document.getElementById("f_goal").value);
+  const cEl   = document.getElementById("lblCopies");
+  const copies = Math.max(1, Math.min(24, cEl ? N(cEl.value) : 1));
+
+  let out = "";
   dayResults.forEach(d=>{
     d.boxes.forEach(b=>{
       if(!b.r) return;
-      const r=b.r;
-      const isNV = /nv/i.test(b.dish ? b.dish.vegNV : veg);
-      const kc = Math.round(4*r.tot.p+4*r.tot.c+9*r.tot.f);
-      const win = cfgS("window_"+b.slot.key, "");
-      h += '<div class="sticker">'
-        + '<div class="sh"><div><div class="sb">'+brand+'</div>'
-        +   '<div style="font-size:6.6pt;color:#666">'+esc(d.day)+' · '+b.slot.label+(win?' · '+esc(win):'')+'</div></div>'
-        + '<div class="sm"><div style="text-align:right"><div style="font-family:Georgia,serif;font-size:11pt;color:#1B4332">'+r1(r.tot.p)+' g</div>'
-        +   '<div style="font-size:5.8pt;color:#777;letter-spacing:.5px">PROTEIN</div></div>'
-        +   '<span class="vmark'+(isNV?' nv':'')+'"><i></i></span></div></div>'
-        + '<div class="row" style="margin-top:1mm"><div><b>'+name+'</b> · '+goal+'</div>'
-        +   '<div>'+esc(b.dishName)+'</div></div>'
-        + '<div class="row"><div>'+kc+' kcal · C '+r1(r.tot.c)+' · F '+r1(r.tot.f)+' · Fib '+r1(r.tot.fib)+'</div>'
-        +   '<div>Net '+Math.round(r.tot.grams)+' g</div></div>'
-        + '<div class="ing">'+r.lines.map(l=>esc(l.name)+" "+r1(l.qty)+l.unit).join(", ")+'</div>'
-        + '<div class="sf"><div>FSSAI '+fssai+'</div><div>Consume same day · keep refrigerated</div><div>'+phone+'</div></div>'
-        + '</div>';
+      const r = b.r;
+      const o = {
+        brand, tag, phone, fssai, name, goal,
+        day: esc(d.day),
+        slot: b.slot.label,
+        protein: r1(r.tot.p),
+        kcal: Math.round(4*r.tot.p + 4*r.tot.c + 9*r.tot.f),
+        carbs: r1(r.tot.c), fat: r1(r.tot.f), fibre: r1(r.tot.fib),
+        net: Math.round(r.tot.grams),
+        isNV: /nv/i.test(b.dish ? b.dish.vegNV : veg),
+        ings: r.lines.map(fmtQty).join(" · ")
+      };
+      for(let i=0;i<copies;i++) out += labelHTML(o);
     });
   });
-  return h || '<p class="muted">No boxes to label yet.</p>';
+  return out ? '<div class="lblsheet">'+out+'</div>' : '<p class="muted">No boxes to label yet.</p>';
+}
+
+function redrawStickers(){
+  if(!LAST) return;
+  document.getElementById("stickers").innerHTML = stickerHTML(LAST.dayResults, LAST.veg);
 }
 
 /* ============================ DATA / SETTINGS TABS ============================ */
