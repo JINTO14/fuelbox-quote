@@ -211,9 +211,11 @@ function feeds(which){
   const gid  = (c.gids && c.gids[which]) || DEFAULT_GIDS[which];
   const name = TAB_NAMES[which];
   if(c.id){
+    // export first: returns the sheet verbatim. gviz guesses each column's type
+    // and silently blanks text values in a column it decides is numeric.
+    urls.push("https://docs.google.com/spreadsheets/d/"+c.id+"/export?format=csv&gid="+gid);
     urls.push("https://docs.google.com/spreadsheets/d/"+c.id+"/gviz/tq?tqx=out:csv&sheet="+encodeURIComponent(name));
     urls.push("https://docs.google.com/spreadsheets/d/"+c.id+"/gviz/tq?tqx=out:csv&gid="+gid);
-    urls.push("https://docs.google.com/spreadsheets/d/"+c.id+"/export?format=csv&gid="+gid);
   }
   if(c.pubId){
     urls.push("https://docs.google.com/spreadsheets/d/e/"+c.pubId+"/pub?gid="+gid+"&single=true&output=csv");
@@ -403,14 +405,26 @@ function connectFormHTML(){
     +   esc(SHEETCFG.raw||"") + '" style="flex:1;min-width:280px">'
     + '<button class="primary" onclick="connectSheet()">Connect</button>'
     + (sheetConfigured() ? '<button onclick="disconnectSheet()">Disconnect</button>' : '')
-    + '</div>';
+    + '</div>'
+    + '<details style="margin-top:8px"><summary class="muted" style="cursor:pointer;font-size:12px">Tab IDs (only if your sheet was rebuilt)</summary>'
+    + '<div class="grid g3" style="margin-top:8px">'
+    + Object.keys(TAB_NAMES).map(k=>{
+        const v = (SHEETCFG.gids && SHEETCFG.gids[k]) || DEFAULT_GIDS[k];
+        return '<div><label>'+TAB_NAMES[k]+' gid</label><input id="gid_'+k+'" value="'+esc(v)+'"></div>';
+      }).join("")
+    + '</div><p class="muted" style="font-size:12px;margin:6px 0 0">A tab\'s gid is the number after <code>#gid=</code> in the sheet URL when that tab is open.</p></details>';
 }
 function connectSheet(){
   const el = document.getElementById("cfgLink");
   if(!el) return;
   const p = parseSheetLink(el.value);
   if(!p.id && !p.pubId){ alert("That does not look like a Google Sheets link."); return; }
-  SHEETCFG = Object.assign({ gids: DEFAULT_GIDS }, p);
+  const gids = {};
+  Object.keys(TAB_NAMES).forEach(k=>{
+    const g = document.getElementById("gid_"+k);
+    gids[k] = (g && g.value.trim()) || DEFAULT_GIDS[k];
+  });
+  SHEETCFG = Object.assign({ gids:gids }, p);
   saveCfg(SHEETCFG);
   loadAll();
 }
