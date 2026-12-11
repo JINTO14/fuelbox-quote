@@ -669,6 +669,18 @@ function generate(){
       const flags=[];
       if(!dishName) flags.push({t:"bad", m:"No dish set for "+s.label+" on "+dayName+" in the Menu tab."});
       else if(!dish) flags.push({t:"bad", m:'Menu says "'+dishName+'" but that dish is not in the Dishes tab.'});
+
+      /* Double-count guard. A composite row such as "oats in milk" already
+         contains its parts, so listing "milk" beside it counts the milk twice.
+         Any ingredient whose name sits inside another listed name is caught. */
+      if(dish){
+        const low = dish.ings.map(n=>S(n).toLowerCase());
+        low.forEach((a,ia)=>low.forEach((b,ib)=>{
+          if(ia!==ib && b.length>a.length && b.indexOf(a)>=0)
+            flags.push({t:"bad", m:'"'+dish.ings[ia]+'" is already inside "'+dish.ings[ib]+'" — it would be counted twice. Remove one.'});
+        }));
+      }
+
       if(r){
         if(r.missing.length) flags.push({t:"bad", m:"Not in Ingredients tab: "+r.missing.join(", ")});
         if(r.capped) flags.push({t:"warn", m:"Dish maxes out at "+r1(r.maxProtein)+" g protein — needed "+r1(target)+" g."});
