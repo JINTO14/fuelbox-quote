@@ -503,7 +503,7 @@ const chosenSlots = () => SLOTS.filter(s=>{ const el=document.getElementById("sl
 const gpu = i => i.soldAs==="g" ? 1 : (i.unitG>0 ? i.unitG : 1);
 function perUnit(i){
   const g = gpu(i);
-  return { p:i.protein/100*g, c:i.carbs/100*g, f:i.fat/100*g, fib:i.fibre/100*g, cost:g/1000*i.price, g:g };
+  return { p:i.protein/100*g, c:i.carbs/100*g, f:i.fat/100*g, fib:i.fibre/100*g, cost:g/100*i.price, g:g };
 }
 function roundQty(i,q){
   let v;
@@ -862,7 +862,7 @@ function renderData(){
     + '</table></div>';
 
   document.getElementById("dataTables").innerHTML =
-      T("Ingredients", ["Name","Veg/NV","Sold as","1 unit = g","Scales","Fixed","Min","Max","Protein","Carbs","Fat","Fibre","₹/kg"],
+      T("Ingredients", ["Name","Veg/NV","Sold as","1 unit = g","Scales","Fixed","Min","Max","Protein","Carbs","Fat","Fibre","₹/100g"],
         DB.ingredients.map(i=>[i.name,i.vegNV,i.soldAs,i.unitG||"",i.scales?"yes":"no",i.fixedQty||"",i.min||"",i.max||"",
                                i.protein,i.carbs,i.fat,i.fibre,i.price]))
     + T("Dishes", ["Dish","Slot","Veg/NV","Ingredients"],
