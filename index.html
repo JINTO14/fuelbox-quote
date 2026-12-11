@@ -501,6 +501,9 @@ const chosenSlots = () => SLOTS.filter(s=>{ const el=document.getElementById("sl
 
 /* ============================ ENGINE ============================ */
 const gpu = i => i.soldAs==="g" ? 1 : (i.unitG>0 ? i.unitG : 1);
+/* FSSAI / Codex energy: fibre yields 2 kcal/g, not 4. Carbs in the sheet are
+   total (fibre included), so subtract fibre before charging it at 4. */
+function kcalOf(p,c,f,fib){ fib=fib||0; const net=Math.max(0,(c||0)-fib); return 4*(p||0) + 4*net + 2*fib + 9*(f||0); }
 function perUnit(i){
   const g = gpu(i);
   return { p:i.protein/100*g, c:i.carbs/100*g, f:i.fat/100*g, fib:i.fibre/100*g, cost:g/100*i.price, g:g };
@@ -604,7 +607,7 @@ function generate(){
 
   const tP=N(document.getElementById("t_p").value), tC=N(document.getElementById("t_c").value),
         tF=N(document.getElementById("t_f").value), tFib=N(document.getElementById("t_fib").value);
-  const kcal = 4*tP + 4*tC + 9*tF;
+  const kcal = kcalOf(tP,tC,tF,tFib);
   const days = N(document.getElementById("f_plan").value) || 26;
   const budget = N(document.getElementById("t_budget").value);
   const veg = document.getElementById("f_veg").value;
@@ -696,7 +699,7 @@ function generate(){
     d.boxes.forEach(b=>{
       const r=b.r;
       const q = r ? r.lines.map(l=>esc(l.name)+" "+r1(l.qty)+" "+l.unit).join(" · ") : "—";
-      const k = r ? 4*r.tot.p+4*r.tot.c+9*r.tot.f : 0;
+      const k = r ? kcalOf(r.tot.p,r.tot.c,r.tot.f,r.tot.fib) : 0;
       html += '<tr><td><b>'+b.slot.label+'</b><br><span class="muted" style="font-size:11px">target '+r1(b.target)+' g</span></td>'
             + '<td>'+esc(b.dishName||"—")+'</td>'
             + '<td class="qty">'+q+'</td>'
@@ -835,7 +838,7 @@ function stickerHTML(dayResults, veg){
         day: esc(d.day),
         slot: b.slot.label,
         protein: r1(r.tot.p),
-        kcal: Math.round(4*r.tot.p + 4*r.tot.c + 9*r.tot.f),
+        kcal: Math.round(kcalOf(r.tot.p,r.tot.c,r.tot.f,r.tot.fib)),
         carbs: r1(r.tot.c), fat: r1(r.tot.f), fibre: r1(r.tot.fib),
         net: Math.round(r.tot.grams),
         isNV: /nv/i.test(b.dish ? b.dish.vegNV : veg),
