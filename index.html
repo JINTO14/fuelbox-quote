@@ -909,6 +909,7 @@ function generate(){
     +   '<label style="margin:0">Copies of each</label>'
     +   '<input id="lblCopies" type="number" min="1" max="24" value="1" style="width:80px">'
     +   '<button onclick="redrawStickers()">Update</button>'
+    +   '<button class="primary" onclick="downloadStickers()"><i class="fa-solid fa-download"></i> Download stickers</button>'
     +   '<span class="muted">63 × 70 mm · 12 to an A4 sheet</span></div>'
     + '<div id="stickers">'+stickerHTML(dayResults, veg)+'</div></div>';
 
@@ -1235,6 +1236,23 @@ function downloadPDF(){
     jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
     pagebreak:{mode:["css","legacy"]}
   }).from(wrap).save();
+}
+
+/* Stickers straight to a PDF. Rendered from the live element so the label
+   styles apply -- a detached clone loses them. */
+function downloadStickers(){
+  const el = document.getElementById("stickers");
+  if(!el || !el.innerHTML.trim()){ alert("Generate a quote first."); return; }
+  if(typeof html2pdf === "undefined"){ alert("The PDF library did not load. Check the connection and reload."); return; }
+  const name = (document.getElementById("f_name").value||"customer").replace(/[^\w \-]/g,"").trim() || "customer";
+  html2pdf().set({
+    margin:[5,5,5,5],
+    filename:"FuelBox Stickers - "+name+".pdf",
+    image:{type:"jpeg",quality:.98},
+    html2canvas:{scale:3,useCORS:true,backgroundColor:"#ffffff"},
+    jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
+    pagebreak:{mode:["css","legacy"]}
+  }).from(el).save();
 }
 
 /* ============================ WIRE ============================ */
