@@ -497,8 +497,14 @@ const gpu = i => i.soldAs==="g" ? 1 : (i.unitG>0 ? i.unitG : 1);
    total (fibre included), so subtract fibre before charging it at 4. */
 function kcalOf(p,c,f,fib){ fib=fib||0; const net=Math.max(0,(c||0)-fib); return 4*(p||0) + 4*net + 2*fib + 9*(f||0); }
 function perUnit(i){
-  const g = gpu(i);
-  return { p:i.protein/100*g, c:i.carbs/100*g, f:i.fat/100*g, fib:i.fibre/100*g, cost:g/100*i.price, g:g };
+  const g = gpu(i);                             /* grams in one quantity step */
+  /* Nutrition is stated per ONE unit, the gram figure in "1 unit = g".
+     A blank there means the row is still per 100 g -- that is what keeps
+     milk, paneer and the composite bowls on their old numbers and off
+     100 g scoop steps. Price stays per 100 g and is untouched by this. */
+  const basis = i.unitG > 0 ? i.unitG : 100;
+  const k = g / basis;
+  return { p:i.protein*k, c:i.carbs*k, f:i.fat*k, fib:i.fibre*k, cost:g/100*i.price, g:g };
 }
 function roundQty(i,q){
   const lo = i.scales ? i.min : i.fixedQty;
@@ -895,7 +901,7 @@ function renderData(){
     + '</table></div>';
 
   document.getElementById("dataTables").innerHTML =
-      T("Ingredients", ["Name","Veg/NV","Sold as","1 unit = g","Scales","Fixed","Min","Max","Protein","Carbs","Fat","Fibre","₹/100g","Raw/Cooked"],
+      T("Ingredients", ["Name","Veg/NV","Sold as","1 unit = g","Scales","Fixed","Min","Max","Protein /unit","Carbs /unit","Fat /unit","Fibre /unit","₹/100g","Raw/Cooked"],
         DB.ingredients.map(i=>[i.name,i.vegNV,i.soldAs,i.unitG||"",i.scales?"yes":"no",i.fixedQty||"",i.min||"",i.max||"",
                                i.protein,i.carbs,i.fat,i.fibre,i.price,i.basis||""]))
     + T("Bowls \u2014 by day and slot", ["Day","Slot","Bowl","Veg/NV","Ingredients"],
