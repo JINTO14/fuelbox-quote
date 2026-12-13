@@ -207,7 +207,7 @@ tbody tr:hover{background:#faf9f5}
    never leaves it. This file is therefore safe to host publicly.
    ================================================================= */
 const LS_KEY = "fuelbox_sheet_cfg";
-const TAB_NAMES    = { ingredients:"Ingredients", dishes:"Dishes", settings:"Settings" };
+const TAB_NAMES    = { ingredients:"Ingredients", dishes:"Bowls", settings:"Settings" };
 const DEFAULT_GIDS = { ingredients:"0", dishes:"1001", settings:"1004" };
 
 function loadCfg(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)) || {}; }catch(e){ return {}; } }
@@ -259,7 +259,7 @@ Chicken,NV,g,,yes,,80,350,31,0,3.6,0,400
 Egg whole,NV,nos,50,yes,,1,8,12.6,1.1,10.6,0,140
 Paneer,Veg,g,,yes,,50,250,18,1.2,20,0,400
 Oil,Veg,spray,1,no,1,,,0,0,100,0,180`,
-dishes:`Day,Slot,Dish,Veg/NV,Ing 1,Ing 2,Ing 3,Ing 4,Ing 5,Ing 6,Ing 7,Ing 8
+dishes:`Day,Slot,Bowl,Veg/NV,Ing 1,Ing 2,Ing 3,Ing 4,Ing 5,Ing 6,Ing 7,Ing 8
 Mon,Breakfast,Sample Box,NV,Egg whole,bread slice,,,,,,`,
 settings:`Setting,Value
 packing_per_box,0
@@ -456,7 +456,7 @@ function warnIfThin(blockedMsg){
   }
   const msgs=[];
   if(!DB.ingredients.length) msgs.push("The Ingredients tab is empty — nothing can be costed yet.");
-  if(!DB.dishes.length) msgs.push("The Dishes tab is empty.");
+  if(!DB.dishes.length) msgs.push("The Bowls tab is empty.");
   const names = new Set(DB.ingredients.map(i=>i.name.toLowerCase()));
   const missIng = new Set();
   DB.dishes.forEach(d=>d.ings.forEach(n=>{ if(!names.has(n.toLowerCase())) missIng.add(n); }));
@@ -665,7 +665,7 @@ function generate(){
       const target = share[idx];
       const r = dish ? solveBox(dish, target, M) : null;
       const flags=[];
-      if(!dish) flags.push({t:"bad", m:"No ingredients set for "+dayName+" "+s.label+" in the Dishes tab."});
+      if(!dish) flags.push({t:"bad", m:"No ingredients set for "+dayName+" "+s.label+" in the Bowls tab."});
 
       /* Double-count guard. A composite row such as "oats in milk" already
          contains its parts, so listing "milk" beside it counts the milk twice.
@@ -680,8 +680,8 @@ function generate(){
 
       if(r){
         if(r.missing.length) flags.push({t:"bad", m:"Not in Ingredients tab: "+r.missing.join(", ")});
-        if(r.capped) flags.push({t:"warn", m:"Dish maxes out at "+r1(r.maxProtein)+" g protein — needed "+r1(target)+" g."});
-        if(r.floored) flags.push({t:"warn", m:"Dish minimum is "+r1(r.minProtein)+" g protein — needed only "+r1(target)+" g."});
+        if(r.capped) flags.push({t:"warn", m:"Bowl maxes out at "+r1(r.maxProtein)+" g protein — needed "+r1(target)+" g."});
+        if(r.floored) flags.push({t:"warn", m:"Bowl minimum is "+r1(r.minProtein)+" g protein — needed only "+r1(target)+" g."});
         const pf = effective>0 ? r.tot.p/effective : 0;
         [["Carbs",r.tot.c,tC],["Fat",r.tot.f,tF]].forEach(([nm,act,dayT])=>{
           const want = dayT*pf;
@@ -703,7 +703,7 @@ function generate(){
   html += '<div class="card"><h2>Weekly plan — '+esc(document.getElementById("f_name").value||"customer")+'</h2>';
   dayResults.forEach(d=>{
     html += '<div class="daybox"><div class="dh">'+esc(d.day)+'</div><div class="scroll"><table><tr>'
-          + '<th>Box</th><th>Dish</th><th>Quantities</th><th class="n">Protein</th><th class="n">Carbs</th>'
+          + '<th>Box</th><th>Bowl</th><th>Quantities</th><th class="n">Protein</th><th class="n">Carbs</th>'
           + '<th class="n">Fat</th><th class="n">Fibre</th><th class="n">kcal</th><th class="n">Food cost</th></tr>';
     d.boxes.forEach(b=>{
       const r=b.r;
@@ -877,7 +877,7 @@ function renderData(){
       T("Ingredients", ["Name","Veg/NV","Sold as","1 unit = g","Scales","Fixed","Min","Max","Protein","Carbs","Fat","Fibre","₹/100g"],
         DB.ingredients.map(i=>[i.name,i.vegNV,i.soldAs,i.unitG||"",i.scales?"yes":"no",i.fixedQty||"",i.min||"",i.max||"",
                                i.protein,i.carbs,i.fat,i.fibre,i.price]))
-    + T("Dishes \u2014 by day and slot", ["Day","Slot","Dish","Veg/NV","Ingredients"],
+    + T("Bowls \u2014 by day and slot", ["Day","Slot","Bowl","Veg/NV","Ingredients"],
         DB.dishes.map(d=>[d.day,d.slot,d.name,d.vegNV,d.ings.join(", ")]));
 }
 
