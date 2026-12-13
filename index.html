@@ -124,6 +124,19 @@ tbody tr:hover{background:#faf9f5}
 .stepbox input{width:78px;height:34px;text-align:center;border-radius:0;margin:0 -1px}
 .stepbox .sub{font-size:11px;color:var(--muted)}
 .stepbox .sub b{color:var(--ink)}
+
+.chartwrap{margin:0 0 20px}
+.barrow{display:grid;grid-template-columns:132px 1fr 78px;align-items:center;gap:10px;margin:5px 0}
+.barrow .lbl{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap}
+.barrow .amt{font-size:12px;font-weight:600;text-align:right}
+.bar{display:flex;height:22px;border-radius:5px;overflow:hidden;background:#f1f0ea}
+.bar i{display:block;height:100%}
+.b1{background:#3f6f5f}.b2{background:#9dbfb0}.b3{background:#dde8e1}
+.barrow.hi .lbl,.barrow.hi .amt{color:#8a3b2a;font-weight:700}
+.barrow.lo .lbl,.barrow.lo .amt{color:#3f6f5f;font-weight:700}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin:10px 0 0}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:11px;height:11px;border-radius:3px;display:inline-block}
 </style>
 </head>
 <body>
@@ -140,7 +153,7 @@ tbody tr:hover{background:#faf9f5}
 
 <nav>
   <button class="on" data-tab="quote">New Quote</button>
-  <button data-tab="price">Price</button>
+  <button data-tab="price">Price breakdown</button>
   <button data-tab="data">Data</button>
   <button data-tab="settings">Settings</button>
 </nav>
@@ -913,7 +926,57 @@ function renderPrice(){
     + '<td class="n">'+rupee(Math.round(perDay/perDayBoxes))+'</td>'
     + '<td class="n">'+(strong?'<b>'+rupee(Math.round(perDay*n))+'</b>':rupee(Math.round(perDay*n)))+'</td></tr>';
 
-  let h = '<h3 style="margin-top:0">The plan</h3><div class="scroll"><table>'
+  /* Bars before the tables. Stacked food / packing / profit so an expensive
+     box shows why it is expensive, and sorted so the extremes sit at the ends. */
+  const rows = [];
+  dayResults.forEach(d=>d.boxes.forEach(b=>{
+    if(b.r) rows.push({ label:d.day+" \u00b7 "+b.slot.label, slot:b.slot.label,
+                        food:b.food, price:b.price });
+  }));
+  rows.sort((a,b)=>b.price-a.price);
+  const top = rows[0], bot = rows[rows.length-1];
+  const widest = top ? top.price : 1;
+
+  let h = '<div class="chartwrap"><h3 style="margin-top:0">Cost of every box</h3>';
+  rows.forEach(r=>{
+    const cls = r===top ? " hi" : (r===bot ? " lo" : "");
+    const pc = v => (v/widest*100).toFixed(1)+"%";
+    h += '<div class="barrow'+cls+'"><div class="lbl">'+esc(r.label)+'</div>'
+       + '<div class="bar"><i class="b1" style="width:'+pc(r.food)+'"></i>'
+       +   '<i class="b2" style="width:'+pc(packing)+'"></i>'
+       +   '<i class="b3" style="width:'+pc(profit)+'"></i></div>'
+       + '<div class="amt">'+rupee(r.price)+'</div></div>';
+  });
+  h += '<div class="legend"><span><i class="b1"></i>Food</span>'
+     + '<span><i class="b2"></i>Packing</span><span><i class="b3"></i>Profit</span></div>';
+  if(top && bot && bot.price>0){
+    h += '<p class="muted" style="margin:10px 0 0">Dearest <b>'+esc(top.label)+'</b> at '+rupee(top.price)
+       + ', cheapest <b>'+esc(bot.label)+'</b> at '+rupee(bot.price)
+       + ' \u2014 a '+(top.price/bot.price).toFixed(1)+'\u00d7 spread. '
+       + 'Profit is the same \u20b9'+profit+' on both, so your margin on '+esc(bot.label)
+       + ' is '+Math.round(bot.food>0?profit/bot.food*100:0)+'% and on '+esc(top.label)
+       + ' only '+Math.round(top.food>0?profit/top.food*100:0)+'%.</p>';
+  }
+
+  /* Averages per meal, which is the question most often asked. */
+  const bySlot = {};
+  rows.forEach(r=>{ (bySlot[r.slot]=bySlot[r.slot]||[]).push(r); });
+  const slotAvg = Object.entries(bySlot).map(([k,v])=>({
+    slot:k, food:v.reduce((a,x)=>a+x.food,0)/v.length, price:v.reduce((a,x)=>a+x.price,0)/v.length }));
+  slotAvg.sort((a,b)=>b.price-a.price);
+  const sWide = slotAvg.length ? slotAvg[0].price : 1;
+  h += '<h3>Average by meal</h3>';
+  slotAvg.forEach((sa,ix)=>{
+    const cls = ix===0 ? " hi" : (ix===slotAvg.length-1 ? " lo" : "");
+    h += '<div class="barrow'+cls+'"><div class="lbl">'+esc(sa.slot)+'</div>'
+       + '<div class="bar"><i class="b1" style="width:'+(sa.food/sWide*100).toFixed(1)+'%"></i>'
+       +   '<i class="b2" style="width:'+(packing/sWide*100).toFixed(1)+'%"></i>'
+       +   '<i class="b3" style="width:'+(profit/sWide*100).toFixed(1)+'%"></i></div>'
+       + '<div class="amt">'+rupee(sa.price)+'</div></div>';
+  });
+  h += '</div>';
+
+  h += '<h3>The plan</h3><div class="scroll"><table>'
     + '<tr><th></th><th class="n">Per day</th><th class="n">Per box</th><th class="n">'+n+' days</th></tr>'
     + row("Food", dFood) + row("Packing", dPack) + row("Profit", dProf)
     + row("Customer pays", dPrice, true) + '</table></div>'
