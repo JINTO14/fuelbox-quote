@@ -548,7 +548,7 @@ function ingMap(){
   const m={}; DB.ingredients.forEach(i=>m[i.name.toLowerCase()]=i); return m;
 }
 
-function solveBox(dish, proteinTarget, M){
+function solveBox(dish, proteinTarget, M, carbTarget){
   const items=[], missing=[];
   (dish ? dish.ings : []).forEach(n=>{
     const i = M[n.toLowerCase()];
@@ -579,6 +579,38 @@ function solveBox(dish, proteinTarget, M){
                  p:q*u.p, c:q*u.c, f:q*u.f, fib:q*u.fib, cost:q*u.cost });
     tot.p+=q*u.p; tot.c+=q*u.c; tot.f+=q*u.f; tot.fib+=q*u.fib; tot.cost+=q*u.cost; tot.grams+=grams;
   });
+  /* Second pass: fill the carbs without moving the protein.
+     The single factor t above sets every ingredient together, so a bowl that
+     hits its protein with chicken leaves the rice far below what the day needs.
+     Here each scaling item is pushed up a step at a time, carbiest first, and
+     only while protein stays at or under its target and carbs stay at or under
+     theirs. Protein never rises above the target, so the solve above stands. */
+  if(carbTarget > 0){
+    const sum = k => lines.reduce((a,l)=>a+l[k],0);
+    const pCap = Math.max(sum("p"), proteinTarget);
+    const order = items.map((i,idx)=>({i,idx})).filter(o=>o.i.scales)
+      .sort((a,b)=>{ const r=x=>{const u=perUnit(x); return u.p>0 ? u.c/u.p : 1e9;};
+                     return r(b.i)-r(a.i); });
+    let moved = true, guard = 0;
+    while(moved && guard++ < 400){
+      moved = false;
+      for(const o of order){
+        const i=o.i, l=lines[o.idx], u=perUnit(i);
+        const step = i.soldAs!=="g" ? 1 : (i.unitG>0 ? i.unitG : 5);
+        const nq = roundQty(i, l.qty + step);
+        if(nq <= l.qty) continue;
+        const d = nq - l.qty;
+        if(d*u.c <= 0) continue;
+        if(sum("p") + d*u.p > pCap + 1e-6) continue;
+        if(sum("c") + d*u.c > carbTarget)  continue;
+        l.qty=nq; l.grams=nq*u.g;
+        l.p=nq*u.p; l.c=nq*u.c; l.f=nq*u.f; l.fib=nq*u.fib; l.cost=nq*u.cost;
+        moved = true;
+      }
+    }
+    tot = {p:sum("p"), c:sum("c"), f:sum("f"), fib:sum("fib"), cost:sum("cost"), grams:sum("grams")};
+  }
+
   return { lines, tot, missing, capped:(t>=1&&p1<proteinTarget-0.5), floored:(t<=0&&p0>proteinTarget+0.5),
            minProtein:p0, maxProtein:p1 };
 }
@@ -697,7 +729,7 @@ function generate(){
       const dish = findDish(dayName, s.col);
       const dishName = dish ? (dish.name || (dayName+" "+s.label)) : "";
       const target = share[idx];
-      const r = dish ? solveBox(dish, target, M) : null;
+      const r = dish ? solveBox(dish, target, M, tC * (effective>0 ? target/effective : 0)) : null;
       const flags=[];
       if(!dish) flags.push({t:"bad", m:"No ingredients set for "+dayName+" "+s.col+" in the Bowls tab."});
 
