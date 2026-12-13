@@ -504,7 +504,17 @@ function perUnit(i){
      100 g scoop steps. Price stays per 100 g and is untouched by this. */
   const basis = i.unitG > 0 ? i.unitG : 100;
   const k = g / basis;
-  return { p:i.protein*k, c:i.carbs*k, f:i.fat*k, fib:i.fibre*k, cost:g/100*i.price, g:g };
+  /* Price is the price of one serving as it is bought or made:
+       countable (nos / slices / spray) -> the price of one piece
+       fixed portion (scales = no)      -> the price of that whole portion
+       weighed and scaling              -> the price per 100 g
+     So "soya omelette 40" means forty rupees for the omelette, and
+     "chicken 70" still means seventy rupees per hundred grams. */
+  let costPer;
+  if(i.soldAs !== "g")                  costPer = i.price;
+  else if(!i.scales && i.fixedQty > 0)  costPer = i.price / i.fixedQty;
+  else                                  costPer = i.price / 100;
+  return { p:i.protein*k, c:i.carbs*k, f:i.fat*k, fib:i.fibre*k, cost:costPer, g:g };
 }
 function roundQty(i,q){
   const lo = i.scales ? i.min : i.fixedQty;
