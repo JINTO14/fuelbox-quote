@@ -128,6 +128,7 @@ tbody tr:hover{background:#faf9f5}
 
 <nav>
   <button class="on" data-tab="quote">New Quote</button>
+  <button data-tab="price">Price</button>
   <button data-tab="data">Data</button>
   <button data-tab="settings">Settings</button>
 </nav>
@@ -177,6 +178,14 @@ tbody tr:hover{background:#faf9f5}
 </section>
 
 <!-- ======================= DATA ======================= -->
+<section id="tab-price" class="hide">
+  <div class="card">
+    <h2>Price breakdown</h2>
+    <p class="muted" style="margin:0 0 10px">Where the money goes in the quote you last generated. Food costs come from your Ingredients tab; packing and profit from Settings.</p>
+    <div id="priceBody"><div class="note">Generate a quote first, then come back here.</div></div>
+  </div>
+</section>
+
 <section id="tab-data" class="hide">
   <div class="card">
     <h2>Live from your Google Sheet</h2>
@@ -831,6 +840,81 @@ function generate(){
   out.innerHTML = html;
   LAST = { dayResults, slots, days, packing, profit, roundTo, dayFood, veg };
   wireDiscounts();
+  renderPrice();
+}
+
+/* ---- Price breakdown tab ----------------------------------------
+   Reads the quote that was last generated. Three views: what one day
+   and the whole plan cost, how each box is built up, and which
+   ingredients the food budget actually goes on. The last one is the
+   useful one -- a cheap-looking item in every box outspends an
+   expensive one in two. */
+function renderPrice(){
+  const el = document.getElementById("priceBody");
+  if(!el) return;
+  if(typeof LAST === "undefined" || !LAST){
+    el.innerHTML = '<div class="note">Generate a quote first, then come back here.</div>'; return;
+  }
+  const { dayResults, packing, profit, days } = LAST;
+  const cycle = dayResults.length || 1;
+
+  const spend = {};
+  let food = 0, boxCount = 0, priceSum = 0;
+  dayResults.forEach(d=>d.boxes.forEach(b=>{
+    if(!b.r) return;
+    boxCount++; priceSum += b.price;
+    b.r.lines.forEach(l=>{ spend[l.name] = (spend[l.name]||0) + l.cost; food += l.cost; });
+  }));
+  if(!boxCount){ el.innerHTML = '<div class="note bad">No boxes were costed in that quote.</div>'; return; }
+
+  const perDayBoxes  = boxCount / cycle;
+  const dFood  = food / cycle;
+  const dPack  = perDayBoxes * packing;
+  const dProf  = perDayBoxes * profit;
+  const dPrice = priceSum / cycle;
+  const n      = days || 1;
+
+  const row = (lab, perDay, strong) => '<tr>'
+    + '<td>'+(strong?'<b>'+esc(lab)+'</b>':esc(lab))+'</td>'
+    + '<td class="n">'+rupee(Math.round(perDay))+'</td>'
+    + '<td class="n">'+rupee(Math.round(perDay/perDayBoxes))+'</td>'
+    + '<td class="n">'+(strong?'<b>'+rupee(Math.round(perDay*n))+'</b>':rupee(Math.round(perDay*n)))+'</td></tr>';
+
+  let h = '<h3 style="margin-top:0">The plan</h3><div class="scroll"><table>'
+    + '<tr><th></th><th class="n">Per day</th><th class="n">Per box</th><th class="n">'+n+' days</th></tr>'
+    + row("Food", dFood) + row("Packing", dPack) + row("Profit", dProf)
+    + row("Customer pays", dPrice, true) + '</table></div>'
+    + '<p class="muted">'+r1(perDayBoxes)+' boxes a day over a '+cycle+'-day menu cycle. '
+    + 'Margin on food: <b>'+Math.round(dFood>0 ? dProf/dFood*100 : 0)+'%</b>.</p>';
+
+  h += '<h3>Box by box</h3><div class="scroll"><table>'
+     + '<tr><th>Day</th><th>Box</th><th class="n">Food</th><th class="n">Packing</th>'
+     + '<th class="n">Profit</th><th class="n">Price</th></tr>';
+  dayResults.forEach(d=>d.boxes.forEach(b=>{
+    if(!b.r) return;
+    h += '<tr><td>'+esc(d.day)+'</td><td>'+esc(b.slot.label)+'</td>'
+       + '<td class="n">'+rupee(Math.round(b.food))+'</td>'
+       + '<td class="n">'+rupee(packing)+'</td><td class="n">'+rupee(profit)+'</td>'
+       + '<td class="n"><b>'+rupee(b.price)+'</b></td></tr>';
+  }));
+  h += '</table></div>';
+
+  const ranked = Object.entries(spend).sort((a,b)=>b[1]-a[1]);
+  h += '<h3>Where the food budget goes</h3><div class="scroll"><table>'
+     + '<tr><th>Ingredient</th><th class="n">Per cycle</th><th class="n">Per day</th>'
+     + '<th class="n">Share</th><th class="n">'+n+' days</th></tr>';
+  ranked.forEach(([k,v])=>{
+    const pct = food>0 ? v/food*100 : 0;
+    h += '<tr><td>'+esc(k)+'</td><td class="n">'+rupee(Math.round(v))+'</td>'
+       + '<td class="n">'+rupee(Math.round(v/cycle))+'</td>'
+       + '<td class="n">'+(pct>=10?'<b>'+pct.toFixed(0)+'%</b>':pct.toFixed(0)+'%')+'</td>'
+       + '<td class="n">'+rupee(Math.round(v/cycle*n))+'</td></tr>';
+  });
+  h += '<tr><td><b>Total food</b></td><td class="n"><b>'+rupee(Math.round(food))+'</b></td>'
+     + '<td class="n"><b>'+rupee(Math.round(dFood))+'</b></td><td class="n"></td>'
+     + '<td class="n"><b>'+rupee(Math.round(dFood*n))+'</b></td></tr></table></div>';
+
+  el.innerHTML = h;
 }
 
 function kpi(l,v){ return '<div class="kpi"><div class="l">'+esc(l)+'</div><div class="v">'+esc(v)+'</div></div>'; }
@@ -1013,7 +1097,7 @@ function downloadPDF(){
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on"));
   b.classList.add("on");
-  ["quote","data","settings"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hide", t!==b.dataset.tab));
+  ["quote","price","data","settings"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hide", t!==b.dataset.tab));
 }));
 /* Inside claude.ai the page runs in a locked-down frame that blocks file
    downloads and printing. Say so plainly instead of buttons doing nothing. */
