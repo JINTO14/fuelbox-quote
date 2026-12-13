@@ -254,7 +254,7 @@ const SLOTS = [
    claude.ai, whose sandbox will not call Google). On any normal host the live
    feed is used instead and this is ignored. ===== */
 const SNAPSHOT = {
-ingredients:`Name,Veg/NV,Sold as,1 unit = g,Scales,Fixed qty,Min,Max,Protein,Carbs,Fat,Fibre,Price
+ingredients:`Name,Veg/NV,Sold as,1 unit = g,Scales,Fixed qty,Min,Max,Protein,Carbs,Fat,Fibre,Price,Raw / Cooked
 Chicken,NV,g,,yes,,80,350,31,0,3.6,0,400
 Egg whole,NV,nos,50,yes,,1,8,12.6,1.1,10.6,0,140
 Paneer,Veg,g,,yes,,50,250,18,1.2,20,0,400
@@ -380,7 +380,7 @@ async function loadAll(){
       name:S(r[0]), vegNV:S(r[1]) || "Veg", soldAs:(S(r[2])||"g").toLowerCase(),
       unitG:N(r[3]), scales:yes(r[4]), fixedQty:N(r[5]),
       min:N(r[6]), max:N(r[7]),
-      protein:N(r[8]), carbs:N(r[9]), fat:N(r[10]), fibre:N(r[11]), price:N(r[12])
+      protein:N(r[8]), carbs:N(r[9]), fat:N(r[10]), fibre:N(r[11]), price:N(r[12]), basis:S(r[13])
     }));
 
     DB.dishes = dsh.slice(1).filter(r=>hasVal(r[0])&&hasVal(r[1])).map(r=>({
@@ -501,11 +501,29 @@ function perUnit(i){
   return { p:i.protein/100*g, c:i.carbs/100*g, f:i.fat/100*g, fib:i.fibre/100*g, cost:g/100*i.price, g:g };
 }
 function roundQty(i,q){
-  let v;
-  if(i.soldAs==="g"){ v = Math.round(q/5)*5; }
-  else { v = Math.round(q); }
   const lo = i.scales ? i.min : i.fixedQty;
   const hi = i.scales ? i.max : i.fixedQty;
+  let v;
+  if(i.soldAs!=="g"){
+    v = Math.round(q);
+  } else if(i.unitG > 0){
+    /* Scoop steps. "1 unit = g" is the measure used in the kitchen, so a
+       gram item is served in whole multiples of it -- 50 g or 100 g, never 73.
+       Only multiples that fall inside Min..Max are offered; where the range
+       holds none (Min 10, Max 40 against a 50 g scoop) fall back to 5 g steps,
+       otherwise the item would be forced outside its own limits. */
+    const step = i.unitG;
+    const first = Math.ceil ((lo>0 ? lo : step) / step) * step;
+    const last  = Math.floor((hi>0 ? hi : first) / step) * step;
+    if(first <= last){
+      v = Math.round(q/step)*step;
+      v = Math.min(Math.max(v, first), last);
+    } else {
+      v = Math.round(q/5)*5;
+    }
+  } else {
+    v = Math.round(q/5)*5;
+  }
   if(hi>0) v = Math.min(v,hi);
   if(lo>0) v = Math.max(v,lo);
   return Math.max(v,0);
@@ -541,7 +559,7 @@ function solveBox(dish, proteinTarget, M){
     q = roundQty(i,q);
     const u = perUnit(i);
     const grams = q * u.g;
-    lines.push({ name:i.name, qty:q, unit:i.soldAs, grams:grams, vegNV:i.vegNV,
+    lines.push({ name:i.name, qty:q, unit:i.soldAs, grams:grams, vegNV:i.vegNV, basis:i.basis,
                  p:q*u.p, c:q*u.c, f:q*u.f, fib:q*u.fib, cost:q*u.cost });
     tot.p+=q*u.p; tot.c+=q*u.c; tot.f+=q*u.f; tot.fib+=q*u.fib; tot.cost+=q*u.cost; tot.grams+=grams;
   });
@@ -708,7 +726,9 @@ function generate(){
           + '<th class="n">Fat</th><th class="n">Fibre</th><th class="n">kcal</th><th class="n">Food cost</th></tr>';
     d.boxes.forEach(b=>{
       const r=b.r;
-      const q = r ? r.lines.map(l=>esc(l.name)+" "+r1(l.qty)+" "+l.unit).join(" · ") : "—";
+      const q = r ? r.lines.map(l=>esc(l.name)+" "+r1(l.qty)+" "+l.unit
+        + (String(l.basis||"").toLowerCase()==="raw" ? ' <span class="muted">(raw)</span>' : "")
+      ).join(" · ") : "—";
       const k = r ? kcalOf(r.tot.p,r.tot.c,r.tot.f,r.tot.fib) : 0;
       html += '<tr><td><b>'+b.slot.label+'</b><br><span class="muted" style="font-size:11px">target '+r1(b.target)+' g</span></td>'
             + '<td>'+esc(b.dishName||"—")+'</td>'
@@ -875,9 +895,9 @@ function renderData(){
     + '</table></div>';
 
   document.getElementById("dataTables").innerHTML =
-      T("Ingredients", ["Name","Veg/NV","Sold as","1 unit = g","Scales","Fixed","Min","Max","Protein","Carbs","Fat","Fibre","₹/100g"],
+      T("Ingredients", ["Name","Veg/NV","Sold as","1 unit = g","Scales","Fixed","Min","Max","Protein","Carbs","Fat","Fibre","₹/100g","Raw/Cooked"],
         DB.ingredients.map(i=>[i.name,i.vegNV,i.soldAs,i.unitG||"",i.scales?"yes":"no",i.fixedQty||"",i.min||"",i.max||"",
-                               i.protein,i.carbs,i.fat,i.fibre,i.price]))
+                               i.protein,i.carbs,i.fat,i.fibre,i.price,i.basis||""]))
     + T("Bowls \u2014 by day and slot", ["Day","Slot","Bowl","Veg/NV","Ingredients"],
         DB.dishes.map(d=>[d.day,d.slot,d.name,d.vegNV,d.ings.join(", ")]));
 }
