@@ -690,7 +690,6 @@ function generate(){
       const r = dish ? solveBox(dish, target, M) : null;
       const flags=[];
       if(!dish) flags.push({t:"bad", m:"No ingredients set for "+dayName+" "+s.col+" in the Bowls tab."});
-      if(dish && !S(dish.name)) flags.push({t:"warn", m:"No bowl name for "+dayName+" "+s.col+" \u2014 the sticker will show the day and slot instead."});
 
       /* Double-count guard. A composite row such as "oats in milk" already
          contains its parts, so listing "milk" beside it counts the milk twice.
