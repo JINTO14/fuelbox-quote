@@ -207,8 +207,8 @@ tbody tr:hover{background:#faf9f5}
    never leaves it. This file is therefore safe to host publicly.
    ================================================================= */
 const LS_KEY = "fuelbox_sheet_cfg";
-const TAB_NAMES    = { ingredients:"Ingredients", dishes:"Dishes", menu:"Menu", settings:"Settings" };
-const DEFAULT_GIDS = { ingredients:"0", dishes:"1001", menu:"1002", settings:"1004" };
+const TAB_NAMES    = { ingredients:"Ingredients", dishes:"Dishes", settings:"Settings" };
+const DEFAULT_GIDS = { ingredients:"0", dishes:"1001", settings:"1004" };
 
 function loadCfg(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)) || {}; }catch(e){ return {}; } }
 function saveCfg(c){ try{ localStorage.setItem(LS_KEY, JSON.stringify(c)); }catch(e){} }
@@ -259,15 +259,8 @@ Chicken,NV,g,,yes,,80,350,31,0,3.6,0,400
 Egg whole,NV,nos,50,yes,,1,8,12.6,1.1,10.6,0,140
 Paneer,Veg,g,,yes,,50,250,18,1.2,20,0,400
 Oil,Veg,spray,1,no,1,,,0,0,100,0,180`,
-dishes:`Dish,Slot,Veg/NV,Ing 1,Ing 2,Ing 3,Ing 4,Ing 5,Ing 6,Ing 7,Ing 8
-Bread Omelette Box,Breakfast,NV,Egg whole,Bread,Green gram,Oil,,,,`,
-menu:`Day,Breakfast,Lunch,Dinner
-Mon,Bread Omelette Box,,
-Tue,,,
-Wed,,,
-Thu,,,
-Fri,,,
-Sat,,,`,
+dishes:`Day,Slot,Dish,Veg/NV,Ing 1,Ing 2,Ing 3,Ing 4,Ing 5,Ing 6,Ing 7,Ing 8
+Mon,Breakfast,Sample Box,NV,Egg whole,bread slice,,,,,,`,
 settings:`Setting,Value
 packing_per_box,0
 profit_per_box,0
@@ -301,7 +294,7 @@ working_days,"Mon,Tue,Wed,Thu,Fri,Sat"`
 };
 
 /* ============================ STATE ============================ */
-let DB = { ingredients:[], dishes:[], menu:[], settings:{}, loadedAt:null };
+let DB = { ingredients:[], dishes:[], settings:{}, loadedAt:null };
 let USING_SNAPSHOT = false;
 let OVERRIDES = {};
 let LAST = null;
@@ -368,19 +361,18 @@ async function loadAll(){
   const errBox = document.getElementById("loadErr");
   info.innerHTML = '<span class="spin"></span> loading…';
   errBox.innerHTML = "";
-  let ing, dsh, mnu, set, blockedMsg = "";
+  let ing, dsh, set, blockedMsg = "";
   try{
     if(!sheetConfigured()) throw new Error("No sheet connected yet.");
-    [ing, dsh, mnu, set] = await Promise.all([
-      fetchCSV("ingredients"), fetchCSV("dishes"),
-      fetchCSV("menu"), fetchCSV("settings")
+    [ing, dsh, set] = await Promise.all([
+      fetchCSV("ingredients"), fetchCSV("dishes"), fetchCSV("settings")
     ]);
     USING_SNAPSHOT = false;
   }catch(e){
     USING_SNAPSHOT = true;
     blockedMsg = e.message || String(e);
     ing = parseCSV(SNAPSHOT.ingredients); dsh = parseCSV(SNAPSHOT.dishes);
-    mnu = parseCSV(SNAPSHOT.menu);        set = parseCSV(SNAPSHOT.settings);
+    set = parseCSV(SNAPSHOT.settings);
   }
   try{
 
@@ -391,13 +383,9 @@ async function loadAll(){
       protein:N(r[8]), carbs:N(r[9]), fat:N(r[10]), fibre:N(r[11]), price:N(r[12])
     }));
 
-    DB.dishes = dsh.slice(1).filter(r=>hasVal(r[0])).map(r=>({
-      name:S(r[0]), slot:S(r[1]), vegNV:S(r[2]),
-      ings:[r[3],r[4],r[5],r[6],r[7],r[8],r[9],r[10]].map(S).filter(hasVal)
-    }));
-
-    DB.menu = mnu.slice(1).filter(r=>hasVal(r[0])).map(r=>({
-      day:S(r[0]), Breakfast:S(r[1]), Lunch:S(r[2]), Dinner:S(r[3])
+    DB.dishes = dsh.slice(1).filter(r=>hasVal(r[0])&&hasVal(r[1])).map(r=>({
+      day:S(r[0]), slot:S(r[1]), name:S(r[2]), vegNV:S(r[3]),
+      ings:[r[4],r[5],r[6],r[7],r[8],r[9],r[10],r[11]].map(S).filter(hasVal)
     }));
 
     DB.settings = {};
@@ -473,10 +461,14 @@ function warnIfThin(blockedMsg){
   const missIng = new Set();
   DB.dishes.forEach(d=>d.ings.forEach(n=>{ if(!names.has(n.toLowerCase())) missIng.add(n); }));
   if(missIng.size) msgs.push("These dish ingredients are not in the Ingredients tab yet: <b>"+[...missIng].map(esc).join(", ")+"</b>");
-  const dishNames = new Set(DB.dishes.map(d=>d.name.toLowerCase()));
-  const missDish = new Set();
-  DB.menu.forEach(m=>SLOTS.forEach(s=>{ const v=m[s.col]; if(hasVal(v) && !dishNames.has(v.toLowerCase())) missDish.add(v); }));
-  if(missDish.size) msgs.push("These menu entries are not in the Dishes tab yet: <b>"+[...missDish].map(esc).join(", ")+"</b>");
+  const days = cfgS("working_days","Mon,Tue,Wed,Thu,Fri,Sat").split(",").map(x=>x.trim()).filter(Boolean);
+  const gaps = [];
+  days.forEach(d=>SLOTS.forEach(s=>{
+    const has = DB.dishes.some(x=>x.day.toLowerCase()===d.toLowerCase()
+                               && x.slot.toLowerCase()===s.col.toLowerCase() && x.ings.length);
+    if(!has) gaps.push(d+" "+s.label);
+  }));
+  if(gaps.length) msgs.push("No ingredients yet for: <b>"+gaps.map(esc).join(" · ")+"</b>");
   document.getElementById("loadErr").innerHTML = top + (msgs.length
     ? '<div class="note warn"><b>Data is still being filled in.</b><ul style="margin:6px 0 0 18px;padding:0">'+msgs.map(m=>"<li>"+m+"</li>").join("")+"</ul></div>"
     : "");
@@ -655,20 +647,25 @@ function generate(){
   const roundTo = cfgN("round_price_to",5) || 1;
   const ceilW   = cfgN("price_ceiling_warning",300);
 
-  const menuBy = {}; DB.menu.forEach(m=>menuBy[m.day.toLowerCase()] = m);
-  const dishBy = {}; DB.dishes.forEach(d=>dishBy[d.name.toLowerCase()] = d);
+  /* Dishes are held per day + slot. Where a day/slot has both a veg and a
+     non-veg row, pick the one matching the customer; otherwise take what's there. */
+  const findDish = (dayName, slotCol) => {
+    const c = DB.dishes.filter(d=> d.day.toLowerCase()===dayName.toLowerCase()
+                                && d.slot.toLowerCase()===slotCol.toLowerCase()
+                                && d.ings.length);
+    if(!c.length) return null;
+    return c.find(d=> S(d.vegNV).toLowerCase()===veg.toLowerCase()) || c[0];
+  };
 
   const dayResults = [];
   workDays.forEach(dayName=>{
-    const m = menuBy[dayName.toLowerCase()];
     const boxes = slots.map((s,idx)=>{
-      const dishName = m ? m[s.col] : "";
-      const dish = dishName ? dishBy[dishName.toLowerCase()] : null;
+      const dish = findDish(dayName, s.col);
+      const dishName = dish ? (dish.name || (dayName+" "+s.label)) : "";
       const target = share[idx];
       const r = dish ? solveBox(dish, target, M) : null;
       const flags=[];
-      if(!dishName) flags.push({t:"bad", m:"No dish set for "+s.label+" on "+dayName+" in the Menu tab."});
-      else if(!dish) flags.push({t:"bad", m:'Menu says "'+dishName+'" but that dish is not in the Dishes tab.'});
+      if(!dish) flags.push({t:"bad", m:"No ingredients set for "+dayName+" "+s.label+" in the Dishes tab."});
 
       /* Double-count guard. A composite row such as "oats in milk" already
          contains its parts, so listing "milk" beside it counts the milk twice.
@@ -880,10 +877,8 @@ function renderData(){
       T("Ingredients", ["Name","Veg/NV","Sold as","1 unit = g","Scales","Fixed","Min","Max","Protein","Carbs","Fat","Fibre","₹/100g"],
         DB.ingredients.map(i=>[i.name,i.vegNV,i.soldAs,i.unitG||"",i.scales?"yes":"no",i.fixedQty||"",i.min||"",i.max||"",
                                i.protein,i.carbs,i.fat,i.fibre,i.price]))
-    + T("Dishes", ["Dish","Slot","Veg/NV","Ingredients"],
-        DB.dishes.map(d=>[d.name,d.slot,d.vegNV,d.ings.join(", ")]))
-    + T("Menu", ["Day","Breakfast","Lunch","Dinner"],
-        DB.menu.map(m=>[m.day,m.Breakfast,m.Lunch,m.Dinner]));
+    + T("Dishes \u2014 by day and slot", ["Day","Slot","Dish","Veg/NV","Ingredients"],
+        DB.dishes.map(d=>[d.day,d.slot,d.name,d.vegNV,d.ings.join(", ")]));
 }
 
 function renderSettings(){
