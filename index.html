@@ -582,6 +582,17 @@ function ingMap(){
   const m={}; DB.ingredients.forEach(i=>m[i.name.toLowerCase()]=i); return m;
 }
 
+/* Lowest protein a bowl can serve, after scoop rounding. */
+function bowlFloor(dish, M){
+  if(!dish) return 0;
+  let p = 0;
+  dish.ings.forEach(n=>{
+    const i = M[String(n).toLowerCase()]; if(!i) return;
+    p += roundQty(i, i.scales ? i.min : i.fixedQty) * perUnit(i).p;
+  });
+  return p;
+}
+
 function solveBox(dish, proteinTarget, M, carbTarget){
   const items=[], missing=[];
   (dish ? dish.ings : []).forEach(n=>{
@@ -649,10 +660,16 @@ function solveBox(dish, proteinTarget, M, carbTarget){
            minProtein:p0, maxProtein:p1 };
 }
 
-function splitProtein(target, slots){
+/* floors: what each slot's bowl delivers with everything at its lowest legal
+   amount. A bowl holding a fixed dish cannot go under that, so its floor is a
+   constraint on the split, not something to discover afterwards and warn about.
+   Give such a slot its floor first and share the rest between the others. */
+function splitProtein(target, slots, floors){
   if(!slots.length) return [];
-  const mins = slots.map(s=>cfgN(s.key+"_protein_min",0));
   const maxs = slots.map(s=>cfgN(s.key+"_protein_max",0));
+  const mins = (floors && floors.length===slots.length)
+    ? floors.map((f,i)=> Math.min(f||0, maxs[i]||Infinity))
+    : slots.map(s=>cfgN(s.key+"_protein_min",0));
   const sumMax = maxs.reduce((a,b)=>a+b,0) || 1;
   let a = maxs.map(m=>target*m/sumMax);
   for(let it=0; it<25; it++){
@@ -738,7 +755,6 @@ function generate(){
   html += '</div>';
 
   /* ---- per-day solve ---- */
-  const share = splitProtein(effective, slots);
   const workDays = cfgS("working_days","Mon,Tue,Wed,Thu,Fri,Sat").split(",").map(s=>s.trim()).filter(Boolean);
   const tol = cfgN("macro_tolerance_pct",10)/100;
   const fibFloor = cfgN("fibre_floor_per_box",5);
@@ -759,8 +775,12 @@ function generate(){
 
   const dayResults = [];
   workDays.forEach(dayName=>{
+    /* Each day has its own bowls, so each day gets its own split. */
+    const dayDishes = slots.map(s=>findDish(dayName, s.col));
+    const share = splitProtein(effective, slots, dayDishes.map(d=>bowlFloor(d, M)));
+
     const boxes = slots.map((s,idx)=>{
-      const dish = findDish(dayName, s.col);
+      const dish = dayDishes[idx];
       const dishName = dish ? (dish.name || (dayName+" "+s.label)) : "";
       const target = share[idx];
       const r = dish ? solveBox(dish, target, M, tC * (effective>0 ? target/effective : 0)) : null;
