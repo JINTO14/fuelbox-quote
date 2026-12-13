@@ -112,6 +112,18 @@ tbody tr:hover{background:#faf9f5}
   #printArea{display:block}
   .lbl{border:.3mm solid #1B4332}
 }
+
+.steps{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;margin:0 0 14px;padding:12px 14px;
+       background:#faf9f5;border:1px solid var(--line);border-radius:10px}
+.stepbox{display:flex;flex-direction:column;gap:5px}
+.stepbox label{font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.stepbox .ctl{display:flex;align-items:center;gap:0}
+.stepbox button{width:32px;height:34px;font-size:17px;line-height:1;padding:0;cursor:pointer}
+.stepbox button:first-child{border-radius:7px 0 0 7px}
+.stepbox button:last-child{border-radius:0 7px 7px 0}
+.stepbox input{width:78px;height:34px;text-align:center;border-radius:0;margin:0 -1px}
+.stepbox .sub{font-size:11px;color:var(--muted)}
+.stepbox .sub b{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -808,7 +820,28 @@ function generate(){
   const dayPack = slots.length*packing, dayProfit = slots.length*profit;
   const dayPrice = d0 ? d0.boxes.reduce((a,b)=>a+b.price,0) : 0;
 
+  /* Steppers so packing and profit can be nudged against a live quote.
+     They write to OVERRIDES, which cfg() reads ahead of the sheet, so the
+     sheet is never touched -- "Reset" just drops the override again. */
+  const sheetPack = N(DB.settings["packing_per_box"]);
+  const sheetProf = N(DB.settings["profit_per_box"]);
+  const step = (label, key, val, by, sheetVal) =>
+      '<div class="stepbox"><label>'+esc(label)+'</label><div class="ctl">'
+    + '<button onclick="bumpCost(\''+key+'\',-'+by+')">\u2212</button>'
+    + '<input type="number" min="0" value="'+val+'" onchange="setCost(\''+key+'\',this.value)">'
+    + '<button onclick="bumpCost(\''+key+'\','+by+')">+</button></div>'
+    + '<div class="sub">'+(hasVal(OVERRIDES[key])
+        ? 'sheet says <b>'+rupee(sheetVal)+'</b>'
+        : 'from sheet')+'</div></div>';
+
   html += '<div class="card"><h2>Pricing</h2>'
+    + '<div class="steps">'
+    +   step("Packing per box", "packing_per_box", packing, 5, sheetPack)
+    +   step("Profit per box",  "profit_per_box",  profit, 10, sheetProf)
+    +   '<div class="stepbox"><label>&nbsp;</label>'
+    +     '<button class="ghost" style="width:auto;padding:0 14px;border-radius:7px" onclick="resetCosts()">Reset to sheet</button>'
+    +     '<div class="sub">'+r1(slots.length)+' boxes a day</div></div>'
+    + '</div>' 
     + '<div class="scroll"><table><tr><th>Box</th><th class="n">Food</th><th class="n">Packing</th>'
     + '<th class="n">Profit</th><th class="n">Discount</th><th class="n">Price</th></tr>';
   (d0?d0.boxes:[]).forEach((b,i)=>{
@@ -915,6 +948,25 @@ function renderPrice(){
      + '<td class="n"><b>'+rupee(Math.round(dFood*n))+'</b></td></tr></table></div>';
 
   el.innerHTML = h;
+}
+
+/* Packing / profit steppers. These set a per-quote override and redraw;
+   nothing is written back to the Google Sheet. */
+function bumpCost(key, delta){
+  const cur = cfgN(key, key==="packing_per_box" ? 20 : 100);
+  OVERRIDES[key] = String(Math.max(0, cur + delta));
+  generate();
+}
+function setCost(key, val){
+  const n = parseFloat(String(val).replace(/[^0-9.]/g,""));
+  if(isNaN(n)) return;
+  OVERRIDES[key] = String(Math.max(0, n));
+  generate();
+}
+function resetCosts(){
+  delete OVERRIDES.packing_per_box;
+  delete OVERRIDES.profit_per_box;
+  generate();
 }
 
 function kpi(l,v){ return '<div class="kpi"><div class="l">'+esc(l)+'</div><div class="v">'+esc(v)+'</div></div>'; }
