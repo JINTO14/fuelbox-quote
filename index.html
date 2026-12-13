@@ -780,8 +780,17 @@ function generate(){
 
       if(r){
         if(r.missing.length) flags.push({t:"bad", m:"Not in Ingredients tab: "+r.missing.join(", ")});
-        if(r.capped) flags.push({t:"warn", m:"Bowl maxes out at "+r1(r.maxProtein)+" g protein — needed "+r1(target)+" g."});
-        if(r.floored) flags.push({t:"warn", m:"Bowl minimum is "+r1(r.minProtein)+" g protein — needed only "+r1(target)+" g."});
+        /* Report what the box actually holds, not the pre-rounding figure --
+           scoop steps can lift an item above its own Min, so the old message
+           quoted a floor the box never served. And judge it against the same
+           tolerance already used for carbs and fat, so a trivial overshoot on
+           a deliberately fixed recipe stops reading like a fault. */
+        const pGap = r.tot.p - target, pTol = target * tol;
+        if(r.capped && -pGap > pTol)
+          flags.push({t:"warn", m:"Bowl maxes out at "+r1(r.tot.p)+" g protein — needed "+r1(target)+" g."});
+        if(r.floored && pGap > pTol)
+          flags.push({t:"warn", m:"Bowl can't go below "+r1(r.tot.p)+" g protein — needed "+r1(target)
+            +" g. A fixed item in it sets the floor."});
         const pf = effective>0 ? r.tot.p/effective : 0;
         [["Carbs",r.tot.c,tC],["Fat",r.tot.f,tF]].forEach(([nm,act,dayT])=>{
           const want = dayT*pf;
