@@ -1268,27 +1268,29 @@ function downloadStickers(){
   if(typeof html2pdf === "undefined"){ alert("The PDF library did not load. Check the connection and reload."); return; }
   const name = (document.getElementById("f_name").value||"customer").replace(/[^\w \-]/g,"").trim() || "customer";
 
-  /* html2pdf photographs the element at whatever pixel width the browser gave
-     it and then stretches that image across the page, so a label laid out in
-     millimetres comes out the wrong size. Render instead from a copy that is
-     already exactly the printable width of an A4 page: 210mm less the 5mm
-     margins each side. Then the scale is 1:1 and 63x70mm really is 63x70mm.
-     Gaps go to zero as they do when printing, so sheets can be guillotined. */
-  const page = document.createElement("div");
-  page.className = "pdfsheet";
-  page.style.cssText = "position:fixed;left:-10000px;top:0;width:200mm;margin:0;padding:0;background:#fff";
-  page.innerHTML = '<div class="lblsheet">' + sheet.innerHTML + '</div>';
-  document.body.appendChild(page);
+  /* Render from the element that is actually on the page. An off-screen copy
+     comes back blank -- html2canvas will not paint what the browser never
+     painted. So widen the real sheet to the printable width of an A4 page
+     (210mm less 5mm of margin each side), take the picture, then put it back.
+     At 200mm the scale is 1:1, so a 63x70mm label really is 63x70mm. */
+  const prevWidth = el.style.width;
+  const hadClass  = el.classList.contains("pdfsheet");
+  el.classList.add("pdfsheet");
+  el.style.width = "200mm";
 
-  const done = () => page.remove();
+  const restore = () => {
+    el.style.width = prevWidth;
+    if(!hadClass) el.classList.remove("pdfsheet");
+  };
+
   html2pdf().set({
     margin:[5,5,5,5],
     filename:"FuelBox Stickers - "+name+".pdf",
     image:{type:"jpeg",quality:.98},
-    html2canvas:{scale:3, useCORS:true, backgroundColor:"#ffffff", windowWidth:page.scrollWidth},
+    html2canvas:{scale:3, useCORS:true, backgroundColor:"#ffffff"},
     jsPDF:{unit:"mm", format:"a4", orientation:"portrait"},
     pagebreak:{mode:["css","legacy"], avoid:".lbl"}
-  }).from(page).save().then(done, done);
+  }).from(el).save().then(restore, restore);
 }
 
 /* ============================ WIRE ============================ */
