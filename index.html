@@ -1263,64 +1263,67 @@ function downloadPDF(){
    styles apply -- a detached clone loses them. */
 async function downloadStickers(){
   const el = document.getElementById("stickers");
-  const sheet = el && el.querySelector(".lblsheet");
-  if(!sheet){ alert("Generate a quote first."); return; }
+  const lbls = el ? [...el.querySelectorAll(".lbl")] : [];
+  if(!lbls.length){ alert("Generate a quote first."); return; }
   if(typeof html2pdf === "undefined"){ alert("The PDF library did not load. Check the connection and reload."); return; }
   const name = (document.getElementById("f_name").value||"customer").replace(/[^\w \-]/g,"").trim() || "customer";
 
-  const prevW = el.style.width;
-  el.classList.add("pdfsheet");
-  el.style.width = "200mm";
-  const restore = () => { el.style.width = prevW; el.classList.remove("pdfsheet"); };
+  /* One capture per sheet, twelve labels at a time, instead of photographing
+     the whole strip and slicing it. Slicing kept cutting labels in half
+     because html2canvas does not return a canvas that maps cleanly onto the
+     page in millimetres. Three things here are load-bearing:
+       - scrollX / scrollY / windowWidth. Without all three html2canvas hands
+         back a pure white canvas and every sheet prints blank.
+       - the host must sit in normal flow. position:fixed and position:
+         absolute with a negative z-index both give a zero-height canvas.
+       - the capture is wider than the host, so it is cropped back to the
+         host's own width before being placed, or the labels shrink. */
+  const PER = 12;                       // 3 across x 4 down on an A4 sheet
+  const pages = [];
 
   try{
-    /* scrollX / scrollY / windowWidth are not optional. Without all three
-       html2canvas hands back a pure white canvas and every sheet prints
-       blank -- tested alternately four times, 0% ink without them and 44%
-       with. The element is widened to 200mm first (A4 less 5mm margins each
-       side) so the capture is 1:1 and a 63x70mm label really is that size. */
-    const worker = html2pdf().set({
-      html2canvas:{ scale:2, backgroundColor:"#ffffff", useCORS:true,
-                    scrollX:0, scrollY:0,
-                    windowWidth:document.documentElement.clientWidth },
-      jsPDF:{ unit:"mm", format:"a4", orientation:"portrait" }
-    }).from(el);
+    for(let i=0; i<lbls.length; i+=PER){
+      const host = document.createElement("div");
+      host.className = "pdfsheet";
+      host.style.cssText = "width:200mm;background:#fff";
+      document.body.appendChild(host);
+      host.innerHTML = '<div class="lblsheet">'
+        + lbls.slice(i,i+PER).map(n=>n.outerHTML).join("") + '</div>';
+      await new Promise(r=>setTimeout(r,200));
 
-    const src = await worker.toCanvas().get("canvas");
-    /* Copy the pixels now: the worker's own canvas does not survive toPdf(). */
-    const snap = document.createElement("canvas");
-    snap.width = src.width; snap.height = src.height;
-    snap.getContext("2d").drawImage(src, 0, 0);
+      const hw = host.getBoundingClientRect().width;
+      const hh = host.getBoundingClientRect().height;
+      const c  = await html2pdf().set({ html2canvas:{
+          scale:2, backgroundColor:"#ffffff", useCORS:true,
+          scrollX:0, scrollY:0, windowWidth:document.documentElement.clientWidth
+        }}).from(host).toCanvas().get("canvas");
 
-    const doc = await worker.toPdf().get("pdf");
-    restore();
+      const k = c.height/hh;
+      const cropW = Math.min(c.width, Math.round(hw*k));
+      const cut = document.createElement("canvas");
+      cut.width = cropW; cut.height = c.height;
+      cut.getContext("2d").drawImage(c, 0,0,cropW,c.height, 0,0,cropW,c.height);
+      host.remove();
+      pages.push({ uri:cut.toDataURL("image/jpeg",0.95), hMm: 200*c.height/cropW });
+    }
 
-    /* html2pdf's pagination puts the image off the page, so drop its pages
-       and lay the sheet out directly, cutting on whole 70mm label rows. */
+    const seed = document.createElement("div");
+    seed.style.cssText = "width:10mm;height:10mm";
+    document.body.appendChild(seed);
+    const doc = await html2pdf().set({jsPDF:{unit:"mm",format:"a4",orientation:"portrait"}})
+                  .from(seed).toPdf().get("pdf");
+    seed.remove();
     for(let i=doc.internal.getNumberOfPages(); i>1; i--) doc.deletePage(i);
     doc.setPage(1);
 
-    const M=5, CW=200, CH=287, ROW=70;
-    const cw=snap.width, ch=snap.height, pxPerMm=cw/CW;
-    const rowPx   = Math.round(ROW*pxPerMm);
-    const slicePx = rowPx * Math.max(1, Math.floor(CH/ROW));
-
-    let y=0, first=true;
-    while(y < ch){
-      const h = Math.min(slicePx, ch-y);
-      const tmp = document.createElement("canvas");
-      tmp.width = cw; tmp.height = h;
-      const tx = tmp.getContext("2d");
-      tx.fillStyle = "#ffffff"; tx.fillRect(0,0,cw,h);
-      tx.drawImage(snap, 0,y,cw,h, 0,0,cw,h);
-      if(!first) doc.addPage();
+    pages.forEach((pg,ix)=>{
+      if(ix) doc.addPage();
       doc.setFillColor(255,255,255); doc.rect(0,0,210,297,"F");
-      doc.addImage(tmp.toDataURL("image/jpeg",0.95), "JPEG", M, M, CW, h/pxPerMm);
-      first = false; y += h;
-    }
+      doc.addImage(pg.uri, "JPEG", 5, 5, 200, pg.hMm);
+    });
     doc.save("FuelBox Stickers - "+name+".pdf");
   }catch(e){
-    restore();
+    document.querySelectorAll("body > .pdfsheet").forEach(n=>n.remove());
     alert("Could not build the sticker PDF: "+e.message);
   }
 }
