@@ -824,7 +824,8 @@ function generate(){
       }
       const food = r ? r.tot.cost : 0;
       const price = Math.round((food + packing + profit)/roundTo)*roundTo;
-      if(price > ceilW) flags.push({t:"warn", m:"Box price "+rupee(price)+" is above your ₹"+ceilW+" ceiling."});
+      /* 0 or blank in price_ceiling_warning turns this off. */
+      if(ceilW > 0 && price > ceilW) flags.push({t:"warn", m:"Box price "+rupee(price)+" is above your ₹"+ceilW+" ceiling."});
       return { slot:s, dishName, dish, target, r, flags, food, price };
     });
     dayResults.push({ day:dayName, boxes });
