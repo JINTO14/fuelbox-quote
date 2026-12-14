@@ -199,6 +199,7 @@ tbody tr:hover{background:#faf9f5}
       <button id="btnPdf"><i class="fa-solid fa-file-pdf"></i> Download PDF</button>
       <button id="btnPrint"><i class="fa-solid fa-print"></i> Print prep sheet</button>
       <button id="btnStick"><i class="fa-solid fa-tag"></i> Print stickers</button>
+      <button id="btnSend"><i class="fa-brands fa-whatsapp"></i> Send quote</button>
     </div>
   </div>
 
@@ -1350,6 +1351,68 @@ async function downloadStickers(){
   }
 }
 
+/* Opens WhatsApp with the quote written out, addressed to the number in the
+   Phone field. It does not send anything -- the message sits in WhatsApp for
+   you to read and press send yourself. With no phone number WhatsApp opens on
+   the contact picker instead. */
+function sendQuote(){
+  if(typeof LAST === "undefined" || !LAST){ alert("Generate a quote first."); return; }
+  const { dayResults, days, cycDays } = LAST;
+
+  let P=0,C=0,F=0,Fib=0,price=0,n=0;
+  dayResults.forEach(d=>{
+    let any=false;
+    d.boxes.forEach(b=>{ if(!b.r) return; any=true;
+      P+=b.r.tot.p; C+=b.r.tot.c; F+=b.r.tot.f; Fib+=b.r.tot.fib; price+=b.price; });
+    if(any) n++;
+  });
+  if(!n){ alert("Nothing was costed in that quote."); return; }
+  const dayPrice = price/n;
+  const kc = kcalOf(P/n, C/n, F/n, Fib/n);
+
+  const slots = LAST.slots.map(s=>s.label).join(", ");
+  const nm = document.getElementById("f_name").value.trim() || "there";
+  const goal = document.getElementById("f_goal").value;
+
+  const L = [];
+  L.push(cfgS("business_name","THE FUELBOX"));
+  const tag = cfgS("tagline",""); if(tag) L.push(tag);
+  L.push("");
+  L.push("Hi "+nm+", here is your plan.");
+  L.push("");
+  L.push(goal+" \u00b7 "+LAST.slots.length+" boxes a day \u00b7 "+days+" days");
+  L.push("Boxes: "+slots);
+  L.push("");
+  L.push("DAILY NUTRITION (average)");
+  L.push("Protein  "+r1(P/n)+" g");
+  L.push("Carbs    "+r1(C/n)+" g");
+  L.push("Fat      "+r1(F/n)+" g");
+  L.push("Fibre    "+r1(Fib/n)+" g");
+  L.push("Calories "+Math.round(kc)+" kcal");
+  L.push("");
+  L.push("PRICE");
+  L.push("Per day   "+rupee(dayPrice));
+  if(cycDays && cycDays>1) L.push(cycDays+" days    "+rupee(dayPrice*cycDays));
+  L.push(days+"-day plan "+rupee(dayPrice*days));
+  L.push("");
+  const wM=cfgS("window_morning",""), wL=cfgS("window_lunch",""), wD=cfgS("window_dinner","");
+  if(wM||wL||wD){
+    L.push("DELIVERY");
+    if(wM) L.push("Morning  "+wM);
+    if(wL) L.push("Lunch    "+wL);
+    if(wD) L.push("Dinner   "+wD);
+    L.push("");
+  }
+  const ph=cfgS("phone",""), fs=cfgS("fssai_number",""), web=cfgS("website","");
+  if(ph)  L.push(ph);
+  if(web) L.push(web);
+  if(fs)  L.push("FSSAI "+fs);
+
+  const digits = (document.getElementById("f_phone").value||"").replace(/\D/g,"");
+  const to = digits.length>=10 ? (digits.length===10 ? "91"+digits : digits) : "";
+  window.open("https://wa.me/"+to+"?text="+encodeURIComponent(L.join("\n")), "_blank");
+}
+
 /* ============================ WIRE ============================ */
 document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll("nav button").forEach(x=>x.classList.remove("on"));
@@ -1380,6 +1443,7 @@ document.getElementById("btnGo").addEventListener("click", generate);
 document.getElementById("btnPdf").addEventListener("click", downloadPDF);
 document.getElementById("btnPrint").addEventListener("click", ()=>printDoc("quote"));
 document.getElementById("btnStick").addEventListener("click", ()=>printDoc("stickers"));
+document.getElementById("btnSend").addEventListener("click", sendQuote);
 
 loadAll();
 </script>
