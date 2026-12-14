@@ -99,6 +99,7 @@ tbody tr:hover{background:#faf9f5}
 .vmark.nv{border-color:#7C2D12}
 .vmark.nv i{background:#7C2D12}
 .daybox{border:1px solid var(--line);border-radius:9px;margin-bottom:10px;overflow:hidden}
+.daytot{background:#faf9f5;border-top:2px solid var(--line)}
 .daybox>.dh{background:var(--green);color:#fff;padding:6px 11px;font-family:Georgia,serif;font-size:13px;letter-spacing:.5px}
 .spin{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -855,6 +856,26 @@ function generate(){
       if(b.flags.length)
         html += '<tr><td colspan="9" style="padding-top:0">'+b.flags.map(f=>'<div class="note '+f.t+'" style="margin:3px 0">'+esc(f.m)+'</div>').join("")+'</td></tr>';
     });
+
+    /* Day footer. Every box is solved on its own against its slice of the
+       day, so a day can still land short or long once they are added up.
+       This says plainly whether the protein the customer was quoted
+       actually arrived, judged against the same tolerance as the macros. */
+    const dt = d.boxes.reduce((a,b)=> b.r
+      ? { p:a.p+b.r.tot.p, c:a.c+b.r.tot.c, f:a.f+b.r.tot.f, fib:a.fib+b.r.tot.fib, cost:a.cost+b.food }
+      : a, {p:0,c:0,f:0,fib:0,cost:0});
+    const pGap = dt.p - effective;
+    const pOk  = Math.abs(pGap) <= effective*tol;
+    html += '<tr class="daytot"><td><b>Day total</b></td><td colspan="2">'
+          + (pOk ? '<span class="pill ok">protein reached</span>'
+                 : '<span class="pill warn">protein '+(pGap>0?'over':'short')+' by '+r1(Math.abs(pGap))+' g</span>')
+          + ' <span class="muted">target '+r1(effective)+' g</span></td>'
+          + '<td class="n"><b>'+r1(dt.p)+' g</b></td>'
+          + '<td class="n">'+r1(dt.c)+'</td><td class="n">'+r1(dt.f)+'</td>'
+          + '<td class="n">'+r1(dt.fib)+'</td>'
+          + '<td class="n">'+Math.round(kcalOf(dt.p,dt.c,dt.f,dt.fib))+'</td>'
+          + '<td class="n">'+rupee(dt.cost)+'</td></tr>';
+
     html += '</table></div></div>';
   });
   html += '</div>';
