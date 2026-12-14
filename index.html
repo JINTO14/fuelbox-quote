@@ -1268,33 +1268,40 @@ async function downloadStickers(){
   if(typeof html2pdf === "undefined"){ alert("The PDF library did not load. Check the connection and reload."); return; }
   const name = (document.getElementById("f_name").value||"customer").replace(/[^\w \-]/g,"").trim() || "customer";
 
-  /* Build the pages by hand. html2pdf captures the labels correctly -- the
-     canvas comes back with ink on it -- but its own pagination then places
-     the image off the page and every sheet prints blank. So take its canvas
-     and its jsPDF object, throw away the pages it made, and lay the picture
-     out directly: the sheet is widened to 200mm (A4 less 5mm margins) so the
-     scale is 1:1, then sliced on whole 70mm label rows, four to a page, so no
-     label is ever cut in half. */
   const prevW = el.style.width;
   el.classList.add("pdfsheet");
   el.style.width = "200mm";
   const restore = () => { el.style.width = prevW; el.classList.remove("pdfsheet"); };
 
   try{
+    /* scrollX / scrollY / windowWidth are not optional. Without all three
+       html2canvas hands back a pure white canvas and every sheet prints
+       blank -- tested alternately four times, 0% ink without them and 44%
+       with. The element is widened to 200mm first (A4 less 5mm margins each
+       side) so the capture is 1:1 and a 63x70mm label really is that size. */
     const worker = html2pdf().set({
-      html2canvas:{scale:2, backgroundColor:"#ffffff", useCORS:true},
-      jsPDF:{unit:"mm", format:"a4", orientation:"portrait"}
+      html2canvas:{ scale:2, backgroundColor:"#ffffff", useCORS:true,
+                    scrollX:0, scrollY:0,
+                    windowWidth:document.documentElement.clientWidth },
+      jsPDF:{ unit:"mm", format:"a4", orientation:"portrait" }
     }).from(el);
-    const canvas = await worker.toCanvas().get("canvas");
-    const doc    = await worker.toPdf().get("pdf");
+
+    const src = await worker.toCanvas().get("canvas");
+    /* Copy the pixels now: the worker's own canvas does not survive toPdf(). */
+    const snap = document.createElement("canvas");
+    snap.width = src.width; snap.height = src.height;
+    snap.getContext("2d").drawImage(src, 0, 0);
+
+    const doc = await worker.toPdf().get("pdf");
     restore();
 
+    /* html2pdf's pagination puts the image off the page, so drop its pages
+       and lay the sheet out directly, cutting on whole 70mm label rows. */
     for(let i=doc.internal.getNumberOfPages(); i>1; i--) doc.deletePage(i);
     doc.setPage(1);
 
     const M=5, CW=200, CH=287, ROW=70;
-    const cw=canvas.width, ch=canvas.height;
-    const pxPerMm = cw/CW;
+    const cw=snap.width, ch=snap.height, pxPerMm=cw/CW;
     const rowPx   = Math.round(ROW*pxPerMm);
     const slicePx = rowPx * Math.max(1, Math.floor(CH/ROW));
 
@@ -1305,7 +1312,7 @@ async function downloadStickers(){
       tmp.width = cw; tmp.height = h;
       const tx = tmp.getContext("2d");
       tx.fillStyle = "#ffffff"; tx.fillRect(0,0,cw,h);
-      tx.drawImage(canvas, 0,y,cw,h, 0,0,cw,h);
+      tx.drawImage(snap, 0,y,cw,h, 0,0,cw,h);
       if(!first) doc.addPage();
       doc.setFillColor(255,255,255); doc.rect(0,0,210,297,"F");
       doc.addImage(tmp.toDataURL("image/jpeg",0.95), "JPEG", M, M, CW, h/pxPerMm);
