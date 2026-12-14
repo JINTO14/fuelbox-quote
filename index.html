@@ -858,9 +858,17 @@ function generate(){
 
   /* ---- pricing ---- */
   const d0 = dayResults.find(d=>d.boxes.some(b=>b.r)) || dayResults[0];
-  const dayFood = d0 ? d0.boxes.reduce((a,b)=>a+b.food,0) : 0;
+  /* The per-box rows below show one representative day, but the cycle and plan
+     totals must come from every day -- the menu is not the same each day, and
+     billing Monday six times overstates a week by about a thousand rupees. */
+  const cycDays  = dayResults.filter(d=>d.boxes.some(b=>b.r)).length || 1;
+  const cycBoxes = dayResults.reduce((a,d)=>a+d.boxes.filter(b=>b.r).length,0);
+  const cycFood  = dayResults.reduce((a,d)=>a+d.boxes.reduce((x,b)=>x+b.food,0),0);
+  const cycPrice = dayResults.reduce((a,d)=>a+d.boxes.reduce((x,b)=>x+b.price,0),0);
+  const cycPack  = cycBoxes*packing, cycProfit = cycBoxes*profit;
+  const dayFood  = cycFood/cycDays;
   const dayPack = slots.length*packing, dayProfit = slots.length*profit;
-  const dayPrice = d0 ? d0.boxes.reduce((a,b)=>a+b.price,0) : 0;
+  const dayPrice = cycPrice/cycDays;
 
   /* Steppers so packing and profit can be nudged against a live quote.
      They write to OVERRIDES, which cfg() reads ahead of the sheet, so the
@@ -892,8 +900,11 @@ function generate(){
          + '<td class="n"><input type="number" class="disc" data-i="'+i+'" value="0" min="0" style="width:85px;text-align:right"></td>'
          + '<td class="n" id="px'+i+'"><b>'+rupee(b.price)+'</b></td></tr>';
   });
-  html += '<tr style="background:#faf9f5"><td><b>Per day</b></td><td class="n">'+rupee(dayFood)+'</td><td class="n">'+rupee(dayPack)+'</td>'
+  html += '<tr style="background:#faf9f5"><td><b>Per day</b> <span class="muted">average</span></td><td class="n">'+rupee(dayFood)+'</td><td class="n">'+rupee(dayPack)+'</td>'
        + '<td class="n">'+rupee(dayProfit)+'</td><td class="n" id="dayDisc">₹0</td><td class="n"><b id="dayPx">'+rupee(dayPrice)+'</b></td></tr>';
+  html += '<tr style="background:#faf9f5"><td><b>'+cycDays+' days</b> <span class="muted">one full menu cycle</span></td>'
+       + '<td class="n">'+rupee(cycFood)+'</td><td class="n">'+rupee(cycPack)+'</td><td class="n">'+rupee(cycProfit)+'</td>'
+       + '<td class="n" id="cycDisc">₹0</td><td class="n"><b id="cycPx">'+rupee(cycPrice)+'</b></td></tr>';
   html += '<tr style="background:var(--mint)"><td><b>'+days+'-day plan</b></td><td class="n">'+rupee(dayFood*days)+'</td>'
        + '<td class="n">'+rupee(dayPack*days)+'</td><td class="n">'+rupee(dayProfit*days)+'</td>'
        + '<td class="n" id="planDisc">₹0</td><td class="n"><b class="big" id="planPx">'+rupee(dayPrice*days)+'</b></td></tr>';
@@ -914,7 +925,7 @@ function generate(){
     + '<div id="stickers">'+stickerHTML(dayResults, veg)+'</div></div>';
 
   out.innerHTML = html;
-  LAST = { dayResults, slots, days, packing, profit, roundTo, dayFood, veg };
+  LAST = { dayResults, slots, days, packing, profit, roundTo, dayFood, veg, cycDays, dayPrice };
   wireDiscounts();
   renderPrice();
 }
@@ -1083,10 +1094,18 @@ function wireDiscounts(){
       document.getElementById("px"+i).innerHTML = "<b>"+rupee(px)+"</b>";
       totDisc += d; totPx += px;
     });
+    /* The discount is per box per day, so it scales straight out over the
+       cycle and the plan. The undiscounted price is the cycle average, not
+       this one day, so take the discount off that. */
+    const nCyc = LAST.cycDays || 1;
+    const perDay = Math.max(0, LAST.dayPrice - (totPx>0 ? (boxes.reduce((a,b)=>a+b.price,0) - totPx) : 0));
     document.getElementById("dayDisc").textContent = rupee(totDisc);
-    document.getElementById("dayPx").textContent = rupee(totPx);
+    document.getElementById("dayPx").textContent = rupee(perDay);
+    const cd=document.getElementById("cycDisc"), cp=document.getElementById("cycPx");
+    if(cd) cd.textContent = rupee(totDisc*nCyc);
+    if(cp) cp.textContent = rupee(perDay*nCyc);
     document.getElementById("planDisc").textContent = rupee(totDisc*LAST.days);
-    document.getElementById("planPx").textContent = rupee(totPx*LAST.days);
+    document.getElementById("planPx").textContent = rupee(perDay*LAST.days);
     const w = document.getElementById("discWarn");
     w.innerHTML = bad ? '<div class="note bad">A discount is larger than the profit on that box — not allowed.</div>'
                 : low ? '<div class="note warn">Profit has dropped below your ₹'+floor+' floor on at least one box.</div>' : "";
