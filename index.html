@@ -66,6 +66,8 @@ tbody tr:hover{background:#faf9f5}
 .qty{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
 /* ---- A4 label sheet, 3 across ---- */
 .lblsheet{display:grid;grid-template-columns:repeat(3,63mm);gap:1.5mm;justify-content:start}
+.lbl{page-break-inside:avoid;break-inside:avoid}
+.pdfsheet .lblsheet{gap:0}
 .lbl{width:63mm;height:70mm;border:.3mm solid #1B4332;background:#fff;display:flex;flex-direction:column;
   overflow:hidden;color:#1A1A18;page-break-inside:avoid;break-inside:avoid}
 .lbl .lh{background:#1B4332;color:#F2EDE0;text-align:center;padding:1.6mm 2mm 1.3mm}
@@ -1261,17 +1263,32 @@ function downloadPDF(){
    styles apply -- a detached clone loses them. */
 function downloadStickers(){
   const el = document.getElementById("stickers");
-  if(!el || !el.innerHTML.trim()){ alert("Generate a quote first."); return; }
+  const sheet = el && el.querySelector(".lblsheet");
+  if(!sheet){ alert("Generate a quote first."); return; }
   if(typeof html2pdf === "undefined"){ alert("The PDF library did not load. Check the connection and reload."); return; }
   const name = (document.getElementById("f_name").value||"customer").replace(/[^\w \-]/g,"").trim() || "customer";
+
+  /* html2pdf photographs the element at whatever pixel width the browser gave
+     it and then stretches that image across the page, so a label laid out in
+     millimetres comes out the wrong size. Render instead from a copy that is
+     already exactly the printable width of an A4 page: 210mm less the 5mm
+     margins each side. Then the scale is 1:1 and 63x70mm really is 63x70mm.
+     Gaps go to zero as they do when printing, so sheets can be guillotined. */
+  const page = document.createElement("div");
+  page.className = "pdfsheet";
+  page.style.cssText = "position:fixed;left:-10000px;top:0;width:200mm;margin:0;padding:0;background:#fff";
+  page.innerHTML = '<div class="lblsheet">' + sheet.innerHTML + '</div>';
+  document.body.appendChild(page);
+
+  const done = () => page.remove();
   html2pdf().set({
     margin:[5,5,5,5],
     filename:"FuelBox Stickers - "+name+".pdf",
     image:{type:"jpeg",quality:.98},
-    html2canvas:{scale:3,useCORS:true,backgroundColor:"#ffffff"},
-    jsPDF:{unit:"mm",format:"a4",orientation:"portrait"},
-    pagebreak:{mode:["css","legacy"]}
-  }).from(el).save();
+    html2canvas:{scale:3, useCORS:true, backgroundColor:"#ffffff", windowWidth:page.scrollWidth},
+    jsPDF:{unit:"mm", format:"a4", orientation:"portrait"},
+    pagebreak:{mode:["css","legacy"], avoid:".lbl"}
+  }).from(page).save().then(done, done);
 }
 
 /* ============================ WIRE ============================ */
