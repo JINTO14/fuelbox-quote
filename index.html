@@ -116,6 +116,12 @@ tbody tr:hover{background:#faf9f5}
   .lbl{border:.3mm solid #1B4332}
 }
 
+.segs{display:flex;gap:0}
+.segs button{flex:1;padding:9px 6px;font-size:13px;cursor:pointer;background:#fff;
+       border:1px solid var(--line);border-left-width:0;color:var(--muted)}
+.segs button:first-child{border-left-width:1px;border-radius:7px 0 0 7px}
+.segs button:last-child{border-radius:0 7px 7px 0}
+.segs button.on{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:600}
 .steps{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;margin:0 0 14px;padding:12px 14px;
        background:#faf9f5;border:1px solid var(--line);border-radius:10px}
 .stepbox{display:flex;flex-direction:column;gap:5px}
@@ -175,7 +181,14 @@ tbody tr:hover{background:#faf9f5}
       <div><label>Phone</label><input id="f_phone" placeholder="+91"></div>
       <div><label>Age</label><input id="f_age" type="number" min="1" max="110" value="25"></div>
       <div><label>Area / Delivery</label><input id="f_area" placeholder="Gandhipuram"></div>
-      <div><label>Veg / Non-veg</label><select id="f_veg"><option value="NV">Non-veg</option><option value="Veg">Veg</option></select></div>
+      <div><label>Diet</label>
+        <input type="hidden" id="f_veg" value="NV">
+        <div class="segs" id="dietSegs">
+          <button type="button" data-v="NV"  class="on">Non-veg</button>
+          <button type="button" data-v="Egg">Egg veg</button>
+          <button type="button" data-v="Veg">Veg</button>
+        </div>
+      </div>
       <div><label>Goal</label><select id="f_goal">
         <option>Muscle Gain</option><option>Weight Gain</option><option>Weight Loss</option><option>Maintenance</option>
       </select></div>
@@ -245,8 +258,8 @@ tbody tr:hover{background:#faf9f5}
    never leaves it. This file is therefore safe to host publicly.
    ================================================================= */
 const LS_KEY = "fuelbox_sheet_cfg";
-const TAB_NAMES    = { ingredients:"Ingredients", dishes:"Bowls", settings:"Settings" };
-const DEFAULT_GIDS = { ingredients:"0", dishes:"1001", settings:"1004" };
+const TAB_NAMES    = { ingredients:"Ingredients", dishes:"Bowls", vegdishes:"Veg Bowls", settings:"Settings" };
+const DEFAULT_GIDS = { ingredients:"0", dishes:"1001", vegdishes:"1902266510", settings:"1004" };
 
 function loadCfg(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)) || {}; }catch(e){ return {}; } }
 function saveCfg(c){ try{ localStorage.setItem(LS_KEY, JSON.stringify(c)); }catch(e){} }
@@ -332,7 +345,7 @@ working_days,"Mon,Tue,Wed,Thu,Fri,Sat"`
 };
 
 /* ============================ STATE ============================ */
-let DB = { ingredients:[], dishes:[], settings:{}, loadedAt:null };
+let DB = { ingredients:[], dishes:[], vegDishes:[], settings:{}, loadedAt:null };
 let USING_SNAPSHOT = false;
 let OVERRIDES = {};
 let LAST = null;
@@ -425,6 +438,19 @@ async function loadAll(){
       day:S(r[0]), slot:S(r[1]), name:S(r[2]), vegNV:S(r[3]),
       ings:[r[4],r[5],r[6],r[7],r[8],r[9],r[10],r[11]].map(S).filter(hasVal)
     }));
+
+    /* The veg menu is optional. A sheet with no Veg Bowls tab still loads;
+       the veg button then just has nothing to switch to. */
+    DB.vegDishes = [];
+    if(!USING_SNAPSHOT){
+      try{
+        const vg = await fetchCSV("vegdishes");
+        DB.vegDishes = vg.slice(1).filter(r=>hasVal(r[0])&&hasVal(r[1])).map(r=>({
+          day:S(r[0]), slot:S(r[1]), name:S(r[2]), vegNV:S(r[3]) || "Veg",
+          ings:[r[4],r[5],r[6],r[7],r[8],r[9],r[10],r[11]].map(S).filter(hasVal)
+        }));
+      }catch(e){ DB.vegDishes = []; }
+    }
 
     DB.settings = {};
     set.slice(1).forEach(r=>{ if(hasVal(r[0])) DB.settings[S(r[0])] = S(r[1]); });
@@ -767,14 +793,31 @@ function generate(){
   const roundTo = cfgN("round_price_to",5) || 1;
   const ceilW   = cfgN("price_ceiling_warning",300);
 
-  /* Dishes are held per day + slot. Where a day/slot has both a veg and a
-     non-veg row, pick the one matching the customer; otherwise take what's there. */
+  /* What a diet may eat. The Ingredients tab's Veg/NV column carries three
+     values: Veg, Egg (eggs and anything built on them) and NV (meat). So
+     "Egg veg" is a real diet here, not a label: eggs pass, chicken does not. */
+  const allowed = { NV:["veg","egg","nv"], Egg:["veg","egg"], Veg:["veg"] }[veg] || ["veg"];
+  const tagOf  = n => { const i = M[String(n).toLowerCase()]; return i ? S(i.vegNV).toLowerCase() : "veg"; };
+  const blocked = d => !d ? [] : d.ings.filter(n=> allowed.indexOf(tagOf(n)) < 0);
+
+  const pick = (list, dayName, slotCol) => list.filter(d=>
+       d.day.toLowerCase()===dayName.toLowerCase()
+    && d.slot.toLowerCase()===slotCol.toLowerCase()
+    && d.ings.length);
+
+  /* Veg eats off the Veg Bowls tab. Egg veg eats the normal menu and only
+     drops to the veg bowl where the normal one has meat in it — so an egg
+     customer keeps the egg bowls and just loses the chicken. */
   const findDish = (dayName, slotCol) => {
-    const c = DB.dishes.filter(d=> d.day.toLowerCase()===dayName.toLowerCase()
-                                && d.slot.toLowerCase()===slotCol.toLowerCase()
-                                && d.ings.length);
-    if(!c.length) return null;
-    return c.find(d=> S(d.vegNV).toLowerCase()===veg.toLowerCase()) || c[0];
+    const main = pick(DB.dishes, dayName, slotCol);
+    const vegR = pick(DB.vegDishes, dayName, slotCol);
+    if(veg === "Veg")  return vegR[0] || main.find(d=>!blocked(d).length) || null;
+    if(veg === "Egg"){
+      const ok = main.find(d=>!blocked(d).length);
+      if(ok) return ok;
+      return vegR[0] || main[0] || null;
+    }
+    return main.find(d=> S(d.vegNV).toLowerCase()==="nv") || main[0] || null;
   };
 
   const dayResults = [];
@@ -822,7 +865,9 @@ function generate(){
             flags.push({t:"warn", m:nm+" "+r1(act)+" g vs "+r1(want)+" g target ("+(act>want?"+":"")+r1(act-want)+" g)"});
         });
         if(r.tot.fib < fibFloor) flags.push({t:"warn", m:"Fibre only "+r1(r.tot.fib)+" g — floor is "+fibFloor+" g. This dish needs a veg or fruit item."});
-        if(dish && veg==="Veg" && /nv/i.test(dish.vegNV)) flags.push({t:"bad", m:"Customer is veg but this is a non-veg box."});
+        const bad = blocked(dish);
+        if(bad.length) flags.push({t:"bad", m:"Not allowed on this diet: "+bad.join(", ")
+          +". Add a "+dayName+" "+s.label+" row to the Veg Bowls tab."});
       }
       const food = r ? r.tot.cost : 0;
       const price = Math.round((food + packing + profit)/roundTo)*roundTo;
@@ -1219,7 +1264,9 @@ function renderData(){
         DB.ingredients.map(i=>[i.name,i.vegNV,i.soldAs,i.unitG||"",i.scales?"yes":"no",i.fixedQty||"",i.min||"",i.max||"",
                                i.protein,i.carbs,i.fat,i.fibre,i.price,i.basis||""]))
     + T("Bowls \u2014 by day and slot", ["Day","Slot","Bowl","Veg/NV","Ingredients"],
-        DB.dishes.map(d=>[d.day,d.slot,d.name,d.vegNV,d.ings.join(", ")]));
+        DB.dishes.map(d=>[d.day,d.slot,d.name,d.vegNV,d.ings.join(", ")]))
+    + T("Veg Bowls \u2014 used for the Veg button", ["Day","Slot","Bowl","Veg/NV","Ingredients"],
+        DB.vegDishes.map(d=>[d.day,d.slot,d.name,d.vegNV,d.ings.join(", ")]));
 }
 
 function renderSettings(){
@@ -1380,7 +1427,8 @@ function sendQuote(){
   L.push("");
   L.push("Hi "+nm+", here is your plan.");
   L.push("");
-  L.push(goal+" \u00b7 "+LAST.slots.length+" boxes a day \u00b7 "+days+" days");
+  const dietName = {NV:"Non-veg", Egg:"Egg vegetarian", Veg:"Vegetarian"}[document.getElementById("f_veg").value] || "Non-veg";
+  L.push(goal+" \u00b7 "+dietName+" \u00b7 "+LAST.slots.length+" boxes a day \u00b7 "+days+" days");
   L.push("Boxes: "+slots);
   L.push("");
   L.push("DAILY NUTRITION (average)");
@@ -1439,6 +1487,17 @@ if(SANDBOXED){
 }
 
 document.getElementById("btnRefresh").addEventListener("click", loadAll);
+/* The three diet buttons write into the hidden f_veg input, so every reader
+   downstream (engine, stickers, quote text) is unchanged. */
+document.querySelectorAll("#dietSegs button").forEach(b=>{
+  b.addEventListener("click", ()=>{
+    document.querySelectorAll("#dietSegs button").forEach(x=>x.classList.remove("on"));
+    b.classList.add("on");
+    document.getElementById("f_veg").value = b.dataset.v;
+    if(LAST) generate();            /* re-quote straight away if one is on screen */
+  });
+});
+
 document.getElementById("btnGo").addEventListener("click", generate);
 document.getElementById("btnPdf").addEventListener("click", downloadPDF);
 document.getElementById("btnPrint").addEventListener("click", ()=>printDoc("quote"));
