@@ -1261,36 +1261,61 @@ function downloadPDF(){
 
 /* Stickers straight to a PDF. Rendered from the live element so the label
    styles apply -- a detached clone loses them. */
-function downloadStickers(){
+async function downloadStickers(){
   const el = document.getElementById("stickers");
   const sheet = el && el.querySelector(".lblsheet");
   if(!sheet){ alert("Generate a quote first."); return; }
   if(typeof html2pdf === "undefined"){ alert("The PDF library did not load. Check the connection and reload."); return; }
   const name = (document.getElementById("f_name").value||"customer").replace(/[^\w \-]/g,"").trim() || "customer";
 
-  /* Render from the element that is actually on the page. An off-screen copy
-     comes back blank -- html2canvas will not paint what the browser never
-     painted. So widen the real sheet to the printable width of an A4 page
-     (210mm less 5mm of margin each side), take the picture, then put it back.
-     At 200mm the scale is 1:1, so a 63x70mm label really is 63x70mm. */
-  const prevWidth = el.style.width;
-  const hadClass  = el.classList.contains("pdfsheet");
+  /* Build the pages by hand. html2pdf captures the labels correctly -- the
+     canvas comes back with ink on it -- but its own pagination then places
+     the image off the page and every sheet prints blank. So take its canvas
+     and its jsPDF object, throw away the pages it made, and lay the picture
+     out directly: the sheet is widened to 200mm (A4 less 5mm margins) so the
+     scale is 1:1, then sliced on whole 70mm label rows, four to a page, so no
+     label is ever cut in half. */
+  const prevW = el.style.width;
   el.classList.add("pdfsheet");
   el.style.width = "200mm";
+  const restore = () => { el.style.width = prevW; el.classList.remove("pdfsheet"); };
 
-  const restore = () => {
-    el.style.width = prevWidth;
-    if(!hadClass) el.classList.remove("pdfsheet");
-  };
+  try{
+    const worker = html2pdf().set({
+      html2canvas:{scale:2, backgroundColor:"#ffffff", useCORS:true},
+      jsPDF:{unit:"mm", format:"a4", orientation:"portrait"}
+    }).from(el);
+    const canvas = await worker.toCanvas().get("canvas");
+    const doc    = await worker.toPdf().get("pdf");
+    restore();
 
-  html2pdf().set({
-    margin:[5,5,5,5],
-    filename:"FuelBox Stickers - "+name+".pdf",
-    image:{type:"jpeg",quality:.98},
-    html2canvas:{scale:3, useCORS:true, backgroundColor:"#ffffff"},
-    jsPDF:{unit:"mm", format:"a4", orientation:"portrait"},
-    pagebreak:{mode:["css","legacy"], avoid:".lbl"}
-  }).from(el).save().then(restore, restore);
+    for(let i=doc.internal.getNumberOfPages(); i>1; i--) doc.deletePage(i);
+    doc.setPage(1);
+
+    const M=5, CW=200, CH=287, ROW=70;
+    const cw=canvas.width, ch=canvas.height;
+    const pxPerMm = cw/CW;
+    const rowPx   = Math.round(ROW*pxPerMm);
+    const slicePx = rowPx * Math.max(1, Math.floor(CH/ROW));
+
+    let y=0, first=true;
+    while(y < ch){
+      const h = Math.min(slicePx, ch-y);
+      const tmp = document.createElement("canvas");
+      tmp.width = cw; tmp.height = h;
+      const tx = tmp.getContext("2d");
+      tx.fillStyle = "#ffffff"; tx.fillRect(0,0,cw,h);
+      tx.drawImage(canvas, 0,y,cw,h, 0,0,cw,h);
+      if(!first) doc.addPage();
+      doc.setFillColor(255,255,255); doc.rect(0,0,210,297,"F");
+      doc.addImage(tmp.toDataURL("image/jpeg",0.95), "JPEG", M, M, CW, h/pxPerMm);
+      first = false; y += h;
+    }
+    doc.save("FuelBox Stickers - "+name+".pdf");
+  }catch(e){
+    restore();
+    alert("Could not build the sticker PDF: "+e.message);
+  }
 }
 
 /* ============================ WIRE ============================ */
