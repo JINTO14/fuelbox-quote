@@ -582,15 +582,23 @@ function warnIfThin(blockedMsg){
 /* ============================ FORM BUILD ============================ */
 function buildPlanOptions(){
   const sel = document.getElementById("f_plan");
+  const was = sel.value;                       /* survive a data refresh */
   const list = cfgS("plan_lengths","3,10,22,26").split(",").map(s=>s.trim()).filter(Boolean);
   sel.innerHTML = list.map(d=>'<option value="'+esc(d)+'">'+esc(d)+' days'+(d==="3"?" (trial)":"")+'</option>').join("");
-  if(list.includes("26")) sel.value="26";
+  if(was && list.includes(was)) sel.value = was;
+  else if(list.includes("26"))  sel.value = "26";
 }
 function buildSlotPicks(){
   const box = document.getElementById("slotPicks");
+  /* Remember what is ticked. Without this a data refresh silently puts a
+     lunch-only customer back on three boxes a day. */
+  const was = {};
+  SLOTS.forEach(s=>{ const el=document.getElementById("slot_"+s.key); if(el) was[s.key]=el.checked; });
+  const first = !Object.keys(was).length;
   box.innerHTML = SLOTS.map(s=>{
     const lo=cfgN(s.key+"_protein_min",0), hi=cfgN(s.key+"_protein_max",0);
-    return '<div class="chk"><input type="checkbox" id="slot_'+s.key+'" checked>'+
+    const on = first ? true : !!was[s.key];
+    return '<div class="chk"><input type="checkbox" id="slot_'+s.key+'"'+(on?" checked":"")+'>'+
            '<label for="slot_'+s.key+'">'+s.label+' <span class="muted">'+lo+'–'+hi+' g</span></label></div>';
   }).join("");
 }
@@ -1555,7 +1563,32 @@ document.querySelectorAll("#dietSegs button").forEach(b=>{
   });
 });
 
-document.getElementById("btnGo").addEventListener("click", generate);
+/* Every quote is built on a fresh pull of the sheet. The case this guards
+   against is editing a price, forgetting to refresh, and quoting the old
+   one. If the pull fails the quote still runs, on the data already loaded,
+   with a line saying so -- better than refusing to quote. */
+async function generateFresh(){
+  const btn  = document.getElementById("btnGo");
+  const was  = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> updating from sheet\u2026';
+  /* loadAll swallows its own errors and falls back to the built-in sample
+     data, so the flag to watch is USING_SNAPSHOT, not a thrown error. */
+  let stale = false;
+  try{ await loadAll(); }catch(e){}
+  stale = !!USING_SNAPSHOT;
+  btn.disabled = false;
+  btn.innerHTML = was;
+  generate();
+  if(stale){
+    const out = document.getElementById("out");
+    if(out) out.insertAdjacentHTML("afterbegin",
+      '<div class="card"><div class="note bad"><b>Could not reach your sheet just now.</b><br>'
+      + 'This quote was built on the built-in sample data, so the prices below are not yours. '
+      + 'Check your connection and press Generate again.</div></div>');
+  }
+}
+document.getElementById("btnGo").addEventListener("click", generateFresh);
 document.getElementById("btnPdf").addEventListener("click", downloadPDF);
 document.getElementById("btnPrint").addEventListener("click", ()=>printDoc("quote"));
 document.getElementById("btnStick").addEventListener("click", ()=>printDoc("stickers"));
