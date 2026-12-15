@@ -261,6 +261,16 @@ tbody tr:hover{background:#faf9f5}
    Clearing it falls back here.
    ================================================================= */
 const DEFAULT_SHEET = { id:"1aV2PCq1tFoMZeoYtouVCIyGwNo7d_IwiyWeIOB4rL2o" };
+
+/* The gateway: an Apps Script web app running inside the FuelBox Google
+   account. It reads the sheet as the owner and hands back only what the
+   caller is allowed to see, which lets the sheet itself stay private.
+   Without ?k= it returns the menu with every rupee figure stripped out. */
+const GATEWAY = "https://script.google.com/macros/s/AKfycbyRnAkdH_ADIKRj3LXNO_IiMxAcVoBU79O1zRurbaUCorw7qBhHP1kwGyHrsZB6b-su/exec";
+const PAGE_KEY = (function(){
+  try{ return new URLSearchParams(location.search).get("k") || ""; }catch(e){ return ""; }
+})();
+let UNLOCKED = false;   /* set by the gateway's reply: may this viewer see money? */
 const LS_KEY = "fuelbox_sheet_cfg";
 const TAB_NAMES    = { ingredients:"Ingredients", dishes:"Bowls", vegdishes:"Veg Bowls", settings:"Settings" };
 const DEFAULT_GIDS = { ingredients:"0", dishes:"1001", vegdishes:"1902266510", settings:"1004" };
@@ -380,7 +390,27 @@ function parseCSV(text){
   return rows.filter(r=>r.some(c=>String(c).trim()!==""));
 }
 
+/* One request for all four tabs. GATEWAY_DATA caches the reply so the four
+   per-tab calls below do not hit the network four times. */
+let GATEWAY_DATA = null;
+async function fetchGateway(){
+  const url = GATEWAY + (PAGE_KEY ? "?k=" + encodeURIComponent(PAGE_KEY) : "");
+  const r = await fetch(url, { redirect:"follow" });
+  if(!r.ok) throw new Error("Gateway returned HTTP " + r.status);
+  const j = await r.json();
+  if(!j || !j.ok || !j.tabs) throw new Error("Gateway sent an unexpected reply.");
+  UNLOCKED = !!j.unlocked;
+  GATEWAY_DATA = j.tabs;
+  return j.tabs;
+}
+
 async function fetchCSV(which){
+  const tabs = GATEWAY_DATA || await fetchGateway();
+  if(tabs[which]) return tabs[which];
+  throw new Error("The gateway returned nothing for " + which + ".");
+}
+
+async function fetchCSVDirect(which){
   const list = feeds(which);
   if(!list.length) throw new Error("No sheet connected yet.");
   let lastErr=null;
@@ -423,8 +453,9 @@ async function loadAll(){
   info.innerHTML = '<span class="spin"></span> loading…';
   errBox.innerHTML = "";
   let ing, dsh, set, blockedMsg = "";
+  GATEWAY_DATA = null;          /* force a fresh pull from the sheet */
   try{
-    if(!sheetConfigured()) throw new Error("No sheet connected yet.");
+    await fetchGateway();
     [ing, dsh, set] = await Promise.all([
       fetchCSV("ingredients"), fetchCSV("dishes"), fetchCSV("settings")
     ]);
@@ -964,6 +995,13 @@ function generate(){
         ? 'sheet says <b>'+rupee(sheetVal)+'</b>'
         : 'from sheet')+'</div></div>';
 
+  if(!UNLOCKED){
+    html += '<div class="card"><h2>Pricing</h2>'
+      + '<div class="note info" style="margin:0"><b>Pricing is hidden on this link.</b><br>'
+      + 'This view shows the menu, portions and nutrition only. Food cost, packing, '
+      + 'profit and the box price are not sent to this page at all. Open the staff link to see them.'
+      + '</div></div>';
+  } else {
   html += '<div class="card"><h2>Pricing</h2>'
     + '<div class="steps">'
     +   step("Packing per box", "packing_per_box", packing, 5, sheetPack)
@@ -993,6 +1031,7 @@ function generate(){
     html += '<div class="note warn">Day food cost '+rupee(dayFood)+' is above the '+rupee(budget)+' limit you set.</div>';
   html += '<p class="muted" style="margin:10px 0 0">Price per box = food cost + '+rupee(packing)+' packing + '+rupee(profit)
        + ' profit, rounded to ₹'+roundTo+'. Discount comes out of profit only.</p></div>';
+  }   /* end UNLOCKED pricing card */
 
   /* ---- stickers ---- */
   html += '<div class="card"><h2>Stickers</h2>'
@@ -1019,6 +1058,12 @@ function generate(){
 function renderPrice(){
   const el = document.getElementById("priceBody");
   if(!el) return;
+  if(!UNLOCKED){
+    el.innerHTML = '<div class="note info"><b>Pricing is hidden on this link.</b><br>'
+      + 'Food cost, packing, profit and box prices are never sent to this page. '
+      + 'Open the staff link to see the breakdown.</div>';
+    return;
+  }
   if(typeof LAST === "undefined" || !LAST){
     el.innerHTML = '<div class="note">Generate a quote first, then come back here.</div>'; return;
   }
@@ -1448,11 +1493,13 @@ function sendQuote(){
   L.push("Fibre    "+r1(Fib/n)+" g");
   L.push("Calories "+Math.round(kc)+" kcal");
   L.push("");
-  L.push("PRICE");
-  L.push("Per day   "+rupee(dayPrice));
-  if(cycDays && cycDays>1) L.push(cycDays+" days    "+rupee(dayPrice*cycDays));
-  L.push(days+"-day plan "+rupee(dayPrice*days));
-  L.push("");
+  if(UNLOCKED){
+    L.push("PRICE");
+    L.push("Per day   "+rupee(dayPrice));
+    if(cycDays && cycDays>1) L.push(cycDays+" days    "+rupee(dayPrice*cycDays));
+    L.push(days+"-day plan "+rupee(dayPrice*days));
+    L.push("");
+  }
   const wM=cfgS("window_morning",""), wL=cfgS("window_lunch",""), wD=cfgS("window_dinner","");
   if(wM||wL||wD){
     L.push("DELIVERY");
