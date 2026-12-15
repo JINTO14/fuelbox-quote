@@ -253,15 +253,25 @@ tbody tr:hover{background:#faf9f5}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 <script>
 /* ============================ CONFIG ============================
-   No spreadsheet is hard-coded here. The owner pastes their own Google
-   Sheet link once; it is kept in their own browser (localStorage) and
-   never leaves it. This file is therefore safe to host publicly.
+   DEFAULT_SHEET is the FuelBox sheet, acting as the live database for
+   every visitor: open the page on any device and it reads straight from
+   it, nothing to set up. Anyone can still point their own browser at a
+   different sheet from the Settings tab; that choice is kept in their
+   browser (localStorage) and overrides the default for them only.
+   Clearing it falls back here.
    ================================================================= */
+const DEFAULT_SHEET = { id:"1aV2PCq1tFoMZeoYtouVCIyGwNo7d_IwiyWeIOB4rL2o" };
 const LS_KEY = "fuelbox_sheet_cfg";
 const TAB_NAMES    = { ingredients:"Ingredients", dishes:"Bowls", vegdishes:"Veg Bowls", settings:"Settings" };
 const DEFAULT_GIDS = { ingredients:"0", dishes:"1001", vegdishes:"1902266510", settings:"1004" };
 
-function loadCfg(){ try{ return JSON.parse(localStorage.getItem(LS_KEY)) || {}; }catch(e){ return {}; } }
+function loadCfg(){
+  let c = {};
+  try{ c = JSON.parse(localStorage.getItem(LS_KEY)) || {}; }catch(e){ c = {}; }
+  /* No sheet chosen on this device: use the built-in one. */
+  if(!c.id && !c.pubId) c = Object.assign({}, DEFAULT_SHEET, c);
+  return c;
+}
 function saveCfg(c){ try{ localStorage.setItem(LS_KEY, JSON.stringify(c)); }catch(e){} }
 let SHEETCFG = loadCfg();
 
@@ -1275,8 +1285,8 @@ function renderSettings(){
     conn.innerHTML = '<h3 style="margin-top:0">Your Google Sheet</h3>'
       + '<p class="muted" style="margin:0">'
       + (sheetConfigured()
-          ? 'Connected. The link is stored in this browser only — it is not part of this page\'s code, so hosting this page publicly exposes nothing.'
-          : 'Not connected yet. Paste your sheet link below. It is stored in this browser only.')
+          ? 'Connected to the FuelBox sheet. This page reads it live on every device, with no setup. To point this browser at a different sheet, paste its link below \u2014 that choice is saved in this browser only and does not affect anyone else.'
+          : 'Not connected. Paste a sheet link below \u2014 saved in this browser only.')
       + '</p>' + connectFormHTML()
       + (sheetConfigured() ? '<p class="muted" style="margin:8px 0 0"><a href="'+sheetEditUrl()+'" target="_blank" rel="noopener">Open the sheet</a> · tabs must be named Ingredients, Dishes, Menu and Settings · share it as Anyone with the link &rarr; Viewer</p>' : '');
   }
